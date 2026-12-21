@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
 import { mistakeFeedback } from '../theory/feedback';
-import { chromaSet } from '../theory/notes';
+import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
 import { checkAnswer, generateQuestion, getTopic, type Question, type TopicId, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
 import { NotePicker } from './NotePicker';
@@ -94,7 +94,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
       if (e.key === 'Enter') {
         e.preventDefault();
         if (feedback) next();
-        else if (question.answer.kind === 'notes' && selected.size > 0) submit({ kind: 'notes', chromas: selected });
+        else if (question.answer.kind === 'notes' && selected.size > 0) submit({ kind: 'notes', chromas: chromasOfKeys(selected) });
         return;
       }
       if (!feedback && question.answer.kind === 'choice') {
@@ -153,12 +153,12 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         <>
           <NotePicker
             selected={selected}
-            solution={feedback ? chromaSet(answer.correct) : undefined}
-            onToggle={(chroma) => {
+            solution={feedback ? { chromas: chromaSet(answer.correct), root: chromaOf(answer.root) } : undefined}
+            onToggle={(key) => {
               setSelected((prev) => {
                 const s = new Set(prev);
-                if (s.has(chroma)) s.delete(chroma);
-                else s.add(chroma);
+                if (s.has(key)) s.delete(key);
+                else s.add(key);
                 return s;
               });
             }}
@@ -169,11 +169,11 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
                 type="button"
                 className="primary"
                 disabled={selected.size === 0}
-                onClick={() => { submit({ kind: 'notes', chromas: selected }); }}
+                onClick={() => { submit({ kind: 'notes', chromas: chromasOfKeys(selected) }); }}
               >
                 Check <kbd>Enter</kbd>
               </button>
-              <span className="muted">{selected.size} selected</span>
+              <span className="muted">{chromasOfKeys(selected).size} notes selected</span>
             </div>
           )}
         </>

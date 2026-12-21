@@ -405,14 +405,27 @@ h2 {
 
 /* Piano ------------------------------------------------------------------- */
 
+/* Two octaves = 14 white keys. On narrow screens the keyboard scrolls sideways
+   instead of shrinking keys below a comfortable touch size. */
+.piano-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.25rem;
+}
+
 .piano {
-  --white-w: calc(100% / 7);
-  --black-w: calc(100% / 7 * 0.6);
+  --white-w: calc(100% / 14);
+  --black-w: calc(100% / 14 * 0.6);
   position: relative;
   display: flex;
-  height: 200px;
-  max-width: 560px;
+  height: 180px;
+  width: 100%;
+  min-width: calc(14 * 38px);
+  max-width: 840px;
   user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation; /* no double-tap zoom while tapping keys */
 }
 
 .key {
@@ -442,7 +455,8 @@ h2 {
   background: #1a1a22;
   border: 1px solid #000;
   color: #ccc;
-  font-size: 0.6rem;
+  font-size: 0.55rem;
+  padding: 0 0 0.4rem;
   line-height: 1.2;
   text-align: center;
 }

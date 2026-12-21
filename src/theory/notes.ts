@@ -50,3 +50,24 @@ export function pretty(name: string): string {
 export function prettyList(notes: readonly string[]): string {
   return notes.map(pretty).join(' – ');
 }
+
+// ---------------------------------------------------------------------------
+// Multi-octave keyboard. A physical key is an index 0…(12·octaves − 1); its
+// pitch class is index % 12. Answers are still checked by pitch class.
+// ---------------------------------------------------------------------------
+
+export const KEYBOARD_OCTAVES = 2;
+export const KEYBOARD_SIZE = 12 * KEYBOARD_OCTAVES;
+
+/** Pitch classes covered by a set of selected physical keys. */
+export function chromasOfKeys(keys: ReadonlySet<number>): Set<number> {
+  return new Set([...keys].map((k) => k % 12));
+}
+
+/**
+ * Where to show a pitch class the player missed: on the run going up from the root
+ * in the first octave (so B♭ minor reads B♭ C D♭ … A♭ left to right).
+ */
+export function displayKeyFor(chroma: number, rootChroma: number): number {
+  return rootChroma + ((chroma - rootChroma + 12) % 12);
+}
