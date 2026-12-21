@@ -47,6 +47,12 @@ All versions are pinned exactly and `pnpm-lock.yaml` is committed.
 
 The repo's `index.html` is the Vite *source* entry (it loads `/src/main.tsx`), so it can't be served as is. `pnpm build` compiles everything into `dist/`, and that folder is what gets hosted.
 
-GitHub Pages deploys automatically via `.github/workflows/deploy.yml` on every push to `main`: install with the frozen lockfile, lint, test, build with `BASE_PATH=/<repo>/`, upload `dist/`. One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+GitHub Pages deploys automatically via `.github/workflows/deploy.yml` on every push to `main`: install with the frozen lockfile, lint, test, build with `BASE_PATH=/<repo>/`, upload `dist/`. One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**. With "Deploy from a branch" GitHub additionally publishes the raw repo on every push, which races the workflow and can leave a blank page.
+
+Regression guards (`scripts/smoke-check.mjs`, no dependencies):
+- before deploying: `dist/index.html` must not be the source entry and every referenced asset must exist;
+- after deploying: the workflow fails if Pages isn't set to "GitHub Actions", or if the live page serves the source entry or its JS/CSS don't load.
+
+Run it yourself with `node scripts/smoke-check.mjs --dist dist` or `node scripts/smoke-check.mjs <url>`.
 
 The build injects the Content-Security-Policy as a `<meta>` tag, because Pages can't set response headers. On a host that can, also send the headers from `vite.config.ts` (`preview.headers`).

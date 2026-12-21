@@ -44,6 +44,9 @@ jobs:
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
 
+      - name: Check the build output (no source index.html, all assets present)
+        run: pnpm exec node scripts/smoke-check.mjs --dist dist
+
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
@@ -57,6 +60,35 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Regression guard for the "blank page" failure: GitHub Pages serving the raw
+  # repository (source index.html) instead of this workflow's build.
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Pages must be built by this workflow, not from the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build_type="$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type)"
+          if [ "$build_type" != "workflow" ]; then
+            echo "::error title=Wrong Pages source::Pages build_type is '$build_type'. Set Settings → Pages → Build and deployment → Source to 'GitHub Actions'. Otherwise the branch deploy races this one and can publish the raw source (blank page)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Smoke-test the live site
+        run: node scripts/smoke-check.mjs "${{ needs.deploy.outputs.page_url }}"
