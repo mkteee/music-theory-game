@@ -145,6 +145,13 @@ test('locked topics cannot be started on a fresh profile', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Minor scales/ })).toBeEnabled();
 });
 
+test('relative keys is marked optional and stays playable', async ({ page }) => {
+  await openWithAllTopicsUnlocked(page);
+  await expect(page.locator('.topic', { hasText: 'Optional' })).toHaveCount(1);
+  await page.getByRole('button', { name: /^Relative keys Optional/ }).click();
+  await answerCorrectly(page);
+});
+
 test('browser back returns from a quiz to the topic list', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: /^Minor scales/ }).click();

@@ -137,7 +137,7 @@ export interface Badge {
 }
 
 export function badges(p: Progress): Badge[] {
-  const allTopics = TOPICS.every((t) => (p.topics[t.id]?.correct ?? 0) > 0);
+  const allTopics = TOPICS.filter((t) => !t.optional).every((t) => (p.topics[t.id]?.correct ?? 0) > 0);
   return [
     { id: 'first-hit', title: 'First hit', description: 'Answer a question correctly', earned: p.correct >= 1 },
     { id: 'groove', title: 'In the groove', description: 'Reach a 10× combo', earned: p.bestCombo >= 10 },
@@ -145,7 +145,7 @@ export function badges(p: Progress): Badge[] {
     { id: 'century', title: 'Century', description: '100 correct answers', earned: p.correct >= 100 },
     { id: 'level-5', title: 'Headliner', description: 'Reach level 5', earned: levelForXp(p.xp) >= 5 },
     { id: 'week', title: 'Residency', description: 'Practice 7 days in a row', earned: p.bestDailyStreak >= 7 },
-    { id: 'full-rig', title: 'Full rig', description: 'Score in every topic', earned: allTopics },
+    { id: 'full-rig', title: 'Full rig', description: 'Score in every core topic', earned: allTopics },
   ];
 }
 

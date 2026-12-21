@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { TOPICS, type TopicId } from '../theory/questions';
 import {
   applyAnswer,
+  badges,
   currentDailyStreak,
   emptyProgress,
   levelForXp,
@@ -87,5 +89,29 @@ describe('parseProgress', () => {
       topics: { intervals: { answered: 3, correct: 2 }, triads: { answered: 1, correct: 5 }, __proto__x: { answered: 1, correct: 1 } },
     });
     expect(parseProgress(raw).topics).toEqual({ intervals: { answered: 3, correct: 2 } });
+  });
+});
+
+describe('optional topics', () => {
+  const scoredIn = (ids: TopicId[]) => {
+    let p = emptyProgress();
+    for (const topicId of ids) p = applyAnswer(p, { topicId, correct: true, combo: 1, today: '2026-12-21' }).progress;
+    return p;
+  };
+  const fullRig = (ids: TopicId[]) => badges(scoredIn(ids)).find((b) => b.id === 'full-rig')?.earned;
+  const core = TOPICS.filter((t) => !t.optional).map((t) => t.id);
+
+  it('relative keys is the only optional topic', () => {
+    expect(TOPICS.filter((t) => t.optional).map((t) => t.id)).toEqual(['relative-keys']);
+  });
+
+  it('are not needed for the "Full rig" badge, but core topics are', () => {
+    expect(fullRig(core)).toBe(true);
+    expect(fullRig(core.slice(1))).toBe(false);
+  });
+
+  it('keep previously saved progress', () => {
+    const p = scoredIn(['relative-keys', 'intervals']);
+    expect(parseProgress(JSON.stringify(p))).toEqual(p);
   });
 });

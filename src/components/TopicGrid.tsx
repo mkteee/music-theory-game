@@ -24,7 +24,9 @@ export function TopicGrid({ progress, onStart }: Props) {
               disabled={locked}
               onClick={() => { onStart(topic.id); }}
             >
-              <strong>{topic.title}</strong>
+              <strong>
+                {topic.title} {topic.optional && <span className="tag">Optional</span>}
+              </strong>
               <span className="muted">{topic.description}</span>
               <span className="topic-meta">
                 {locked

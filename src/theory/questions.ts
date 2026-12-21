@@ -16,6 +16,8 @@ export interface Topic {
   title: string;
   description: string;
   unlockLevel: number;
+  /** Nice to know: never required for badges or for progressing. */
+  optional?: boolean;
 }
 
 export const TOPICS: readonly Topic[] = [
@@ -44,12 +46,6 @@ export const TOPICS: readonly Topic[] = [
     unlockLevel: 3,
   },
   {
-    id: 'relative-keys',
-    title: 'Relative keys',
-    description: 'Major and minor keys that share the same notes.',
-    unlockLevel: 3,
-  },
-  {
     id: 'chords-in-key',
     title: 'Chords in a key',
     description: 'Which chords fit your track’s key, and their roman numerals.',
@@ -60,6 +56,13 @@ export const TOPICS: readonly Topic[] = [
     title: 'Techno modes',
     description: 'Dorian and Phrygian: darker and deeper flavours of minor.',
     unlockLevel: 5,
+  },
+  {
+    id: 'relative-keys',
+    title: 'Relative keys',
+    description: 'Major and minor keys that share the same notes.',
+    unlockLevel: 3,
+    optional: true,
   },
 ];
 
