@@ -2,7 +2,7 @@ import { Chord, Key, Scale } from 'tonal';
 import { describe, expect, it } from 'vitest';
 import { chromaOf, chromaSet, pretty } from './notes';
 import { checkAnswer, generateQuestion, TOPICS, type Question } from './questions';
-import { pick, seededRng } from './random';
+import { seededRng } from './random';
 
 describe('generateQuestion', () => {
   for (const topic of TOPICS) {
@@ -91,28 +91,21 @@ describe('checkAnswer', () => {
   });
 });
 
-describe('scale topics mix answer formats', () => {
+describe('scale topics ask about whole scales only', () => {
+  const formats = {
+    'major-scales': ['Select all notes', 'Which of these'],
+    'minor-scales': ['Select all notes', 'Which of these'],
+    modes: ['Select all notes', 'Which of these', 'Which mode is'],
+  } as const;
+
   for (const topicId of ['major-scales', 'minor-scales', 'modes'] as const) {
-    it(`${topicId} asks both on the keyboard and as multiple choice`, () => {
+    it(`${topicId} uses exactly the keyboard and text formats, no single-note questions`, () => {
       const rng = seededRng(21);
-      const prompts = new Set<string>();
-      for (let i = 0; i < 400; i++) prompts.add(generateQuestion(topicId, rng).prompt.split(' ').slice(0, 3).join(' '));
-      expect(prompts).toContain('Select all notes');
-      expect(prompts).toContain('Which of these');
-      expect(prompts).toContain('Which note is');
-      expect([...prompts].some((p) => /^What is the$/.test(p))).toBe(true);
+      const seen = new Set<string>();
+      for (let i = 0; i < 400; i++) seen.add(generateQuestion(topicId, rng).prompt.split(' ').slice(0, 3).join(' '));
+      expect([...seen].sort()).toEqual([...formats[topicId]].sort());
     });
   }
-
-  it('note options never contain enharmonic twins', () => {
-    const rng = seededRng(8);
-    for (let i = 0; i < 1000; i++) {
-      const q = generateQuestion(pick(['major-scales', 'minor-scales', 'modes'] as const, rng), rng);
-      if (q.answer.kind !== 'choice' || !/^(What is the|Which note is NOT)/.test(q.prompt)) continue;
-      const chromas = q.answer.options.map((o) => chromaOf(o.replace('♯', '#').replace('♭', 'b')));
-      expect(new Set(chromas).size, q.prompt).toBe(4);
-    }
-  });
 
   it('the "which of these" answer is the real scale spelling', () => {
     const rng = seededRng(4);

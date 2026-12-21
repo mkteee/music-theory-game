@@ -1,5 +1,5 @@
 import { Chord, Key, Note, Scale } from 'tonal';
-import { chromaOf, chromaSet, pretty, prettyList, role, sameChromas } from './notes';
+import { chromaOf, chromaSet, pretty, prettyList, sameChromas } from './notes';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -192,17 +192,16 @@ interface ScaleSpec {
 }
 
 /**
- * A scale question in one of four formats, so scales are learned both on the keyboard and
- * "in the head": select the notes, pick the correct spelling, name a degree, or spot the outsider.
+ * A scale question in one of two formats, always about the whole scale: play it on the
+ * keyboard, or recognise its spelling in text form (no keyboard needed).
  */
 function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
   const { topicId, root, type, name, rule } = spec;
   const notes = Scale.get(`${root} ${type}`).notes;
   const explanation = `${name}: ${prettyList(notes)}. ${rule}`;
   const spelled = (ns: readonly string[]) => ns.map(pretty).join(' ');
-  const roll = rng();
 
-  if (roll < 0.4) {
+  if (rng() < 0.5) {
     return {
       topicId,
       prompt: `Select all notes of ${name}.`,
@@ -211,77 +210,20 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
     };
   }
 
-  if (roll < 0.6) {
-    // Which spelling is right? Wrong options are other scales on the same root.
-    const correct = spelled(notes);
-    const whyNot: Record<string, string> = {};
-    for (const alt of shuffle(SCALE_ALTERNATIVES, rng)) {
-      const altNotes = Scale.get(`${root} ${alt.type}`).notes;
-      const option = spelled(altNotes);
-      if (option === correct || altNotes.some(hasDoubleAccidental) || option in whyNot) continue;
-      whyNot[option] = `That's ${pretty(root)} ${alt.label} (${alt.clue}).`;
-      if (Object.keys(whyNot).length === 3) break;
-    }
-    return {
-      topicId,
-      prompt: `Which of these is ${name}?`,
-      answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot },
-      explanation,
-    };
+  // Which spelling is right? Wrong options are other scales on the same root.
+  const correct = spelled(notes);
+  const whyNot: Record<string, string> = {};
+  for (const alt of shuffle(SCALE_ALTERNATIVES, rng)) {
+    const altNotes = Scale.get(`${root} ${alt.type}`).notes;
+    const option = spelled(altNotes);
+    if (option === correct || altNotes.some(hasDoubleAccidental) || option in whyNot) continue;
+    whyNot[option] = `That's ${pretty(root)} ${alt.label} (${alt.clue}).`;
+    if (Object.keys(whyNot).length === 3) break;
   }
-
-  const scaleChromas = chromaSet(notes);
-
-  if (roll < 0.8) {
-    // Name a degree. Distractors: the same degree with the wrong accidental, and neighbouring degrees.
-    const degree = 1 + Math.floor(rng() * 6);
-    const target = notes[degree] ?? '';
-    const whyNot: Record<string, string> = {};
-    const seen = new Set([chromaOf(target)]);
-    const add = (note: string, why: string) => {
-      if (!note || hasDoubleAccidental(note) || seen.has(chromaOf(note))) return;
-      seen.add(chromaOf(note));
-      whyNot[pretty(note)] = why;
-    };
-    for (const shift of shuffle(['1A', '-1A'], rng)) {
-      const altered = Note.transpose(target, shift);
-      // Skip E♯-style spellings and alterations that land on another scale note.
-      if (/^(Fb|Cb|E#|B#)$/.test(altered) || scaleChromas.has(chromaOf(altered))) continue;
-      add(altered, `${pretty(altered)} would be the ${role(root, altered)}, but ${name} has the ${role(root, target)}.`);
-    }
-    for (const i of shuffle([degree - 1, degree + 1, degree + 2, degree - 2], rng)) {
-      const other = notes[(i + 7) % 7] ?? '';
-      add(other, `${pretty(other)} is the ${DEGREE_NAMES[(i + 7) % 7] ?? ''} note of ${name}.`);
-    }
-    const options = Object.keys(whyNot).slice(0, 3);
-    return {
-      topicId,
-      prompt: `What is the ${DEGREE_NAMES[degree] ?? ''} note of ${name}?`,
-      answer: { kind: 'choice', options: shuffle([pretty(target), ...options], rng), correct: pretty(target), whyNot },
-      explanation,
-    };
-  }
-
-  // Spot the outsider: a scale note with the wrong accidental.
-  let outsider = '';
-  while (!outsider) {
-    const candidate = Note.transpose(pick(notes, rng), rng() < 0.5 ? '1A' : '-1A');
-    if (!hasDoubleAccidental(candidate) && !/^(Fb|Cb|E#|B#)$/.test(candidate) && !scaleChromas.has(chromaOf(candidate))) {
-      outsider = candidate;
-    }
-  }
-  const insiders = shuffle(notes, rng).slice(0, 3);
   return {
     topicId,
-    prompt: `Which note is NOT in ${name}?`,
-    answer: {
-      kind: 'choice',
-      options: shuffle([pretty(outsider), ...insiders.map(pretty)], rng),
-      correct: pretty(outsider),
-      whyNot: Object.fromEntries(
-        insiders.map((n) => [pretty(n), `${pretty(n)} is the ${role(root, n)} of ${name}, so it belongs.`]),
-      ),
-    },
+    prompt: `Which of these is ${name}?`,
+    answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot },
     explanation,
   };
 }

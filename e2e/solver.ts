@@ -62,13 +62,6 @@ export function solve(prompt: string, options: string[]): Answer {
   if ((m = /^Which of these is (\S+) (\w+)\?$/.exec(prompt))) {
     return choice(scaleNotes(m[1] ?? '', m[2] ?? '').map(pretty).join(' '));
   }
-  if ((m = /^What is the (\d)\w\w note of (\S+) (\w+)\?$/.exec(prompt))) {
-    return choice(pretty(scaleNotes(m[2] ?? '', m[3] ?? '')[Number(m[1]) - 1] ?? ''));
-  }
-  if ((m = /^Which note is NOT in (\S+) (\w+)\?$/.exec(prompt))) {
-    const inScale = new Set(chromas(scaleNotes(m[1] ?? '', m[2] ?? '')));
-    return pickOption((o) => !inScale.has(chroma(o)));
-  }
   if ((m = /^Which note is a (.+) above (\S+)\?$/.exec(prompt))) {
     return choice(pretty(Note.transpose(ascii(m[2] ?? ''), INTERVALS[m[1] ?? ''] ?? '')));
   }
