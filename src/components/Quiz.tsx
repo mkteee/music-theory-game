@@ -118,8 +118,9 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         </p>
         <p className="muted">{round.correct === ROUND_LENGTH ? 'Flawless set. 🏆' : round.correct >= 7 ? 'Solid set.' : 'Keep digging, it sticks with repetition.'}</p>
         <div className="row">
-          <button type="button" className="primary" onClick={onAgain}>
-            Play again
+          {/* Focused so Enter keeps working as "continue" on the summary too. */}
+          <button type="button" className="primary" onClick={onAgain} autoFocus>
+            Play again <kbd>Enter</kbd>
           </button>
           <button type="button" onClick={onExit}>
             Back to topics

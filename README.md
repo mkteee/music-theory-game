@@ -20,6 +20,14 @@ pnpm dev        # http://127.0.0.1:5173
 | `pnpm typecheck` | TypeScript project build check                      |
 | `pnpm build`     | Production build into `dist/`                       |
 | `pnpm preview`   | Serve `dist/` locally with the production CSP       |
+| `pnpm test:e2e`  | Playwright E2E tests against the production build   |
+| `pnpm verify`    | Everything above: lint, typecheck, unit + E2E tests |
+
+First time only: `pnpm test:e2e:install` downloads Chromium into `.playwright-browsers/` (inside the project, git-ignored), and `git config core.hooksPath .githooks` enables the pre-push hook that runs `pnpm verify`.
+
+### E2E tests
+
+`e2e/quiz.spec.ts` plays 10 questions in a row in every topic on a desktop and an iPhone-sized viewport, answering correctly and continuing alternately by click and by Enter. `e2e/fuzz.spec.ts` plays seeded random rounds with random right/wrong answers and every input method (mouse, touch, number keys, Enter, either piano octave). Answers come from `e2e/solver.ts`, an answer key that reads the prompt like a player and shares no code with the question generators, so the tests also catch wrong questions. Any console error fails a test. The same tests run in the deploy workflow and block the deploy on failure.
 
 ## Project layout
 

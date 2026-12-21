@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs lint, type check, unit tests and Playwright E2E tests before every push.
+# Enabled per clone with:  git config core.hooksPath .githooks
+# Skip in an emergency with: git push --no-verify
+set -e
+export PATH="${PNPM_HOME:-$HOME/.local/share/pnpm}/bin:$PATH"
+echo "pre-push: running pnpm verify (lint, typecheck, unit + E2E tests)…"
+pnpm verify
