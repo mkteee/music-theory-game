@@ -1,8 +1,8 @@
-import { Chord, Key } from 'tonal';
+import { Chord, Key, Scale } from 'tonal';
 import { describe, expect, it } from 'vitest';
-import { chromaOf, chromaSet } from './notes';
+import { chromaOf, chromaSet, pretty } from './notes';
 import { checkAnswer, generateQuestion, TOPICS, type Question } from './questions';
-import { seededRng } from './random';
+import { pick, seededRng } from './random';
 
 describe('generateQuestion', () => {
   for (const topic of TOPICS) {
@@ -88,5 +88,40 @@ describe('checkAnswer', () => {
     expect(checkAnswer(q, { kind: 'choice', value: 'C major' })).toBe(true);
     expect(checkAnswer(q, { kind: 'choice', value: 'F major' })).toBe(false);
     expect(checkAnswer(q, { kind: 'notes', chromas: new Set([0]) })).toBe(false);
+  });
+});
+
+describe('scale topics mix answer formats', () => {
+  for (const topicId of ['major-scales', 'minor-scales', 'modes'] as const) {
+    it(`${topicId} asks both on the keyboard and as multiple choice`, () => {
+      const rng = seededRng(21);
+      const prompts = new Set<string>();
+      for (let i = 0; i < 400; i++) prompts.add(generateQuestion(topicId, rng).prompt.split(' ').slice(0, 3).join(' '));
+      expect(prompts).toContain('Select all notes');
+      expect(prompts).toContain('Which of these');
+      expect(prompts).toContain('Which note is');
+      expect([...prompts].some((p) => /^What is the$/.test(p))).toBe(true);
+    });
+  }
+
+  it('note options never contain enharmonic twins', () => {
+    const rng = seededRng(8);
+    for (let i = 0; i < 1000; i++) {
+      const q = generateQuestion(pick(['major-scales', 'minor-scales', 'modes'] as const, rng), rng);
+      if (q.answer.kind !== 'choice' || !/^(What is the|Which note is NOT)/.test(q.prompt)) continue;
+      const chromas = q.answer.options.map((o) => chromaOf(o.replace('♯', '#').replace('♭', 'b')));
+      expect(new Set(chromas).size, q.prompt).toBe(4);
+    }
+  });
+
+  it('the "which of these" answer is the real scale spelling', () => {
+    const rng = seededRng(4);
+    for (let i = 0; i < 500; i++) {
+      const q = generateQuestion('minor-scales', rng);
+      const match = /^Which of these is (\S+) minor\?$/.exec(q.prompt);
+      if (!match || q.answer.kind !== 'choice') continue;
+      const root = (match[1] ?? '').replace('♯', '#').replace('♭', 'b');
+      expect(q.answer.correct).toBe(Scale.get(`${root} minor`).notes.map(pretty).join(' '));
+    }
   });
 });

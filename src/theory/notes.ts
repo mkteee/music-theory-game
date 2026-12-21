@@ -1,4 +1,4 @@
-import { Note } from 'tonal';
+import { Interval, Note } from 'tonal';
 
 /** One key of a single-octave piano, identified by its pitch class (0 = C … 11 = B). */
 export interface PianoKey {
@@ -70,4 +70,32 @@ export function chromasOfKeys(keys: ReadonlySet<number>): Set<number> {
  */
 export function displayKeyFor(chroma: number, rootChroma: number): number {
   return rootChroma + ((chroma - rootChroma + 12) % 12);
+}
+
+/** What a note does relative to the root, by interval. */
+const ROLES: Record<string, string> = {
+  '1P': 'root',
+  '2m': '♭2 (minor 2nd)',
+  '2M': '2nd (major 2nd)',
+  '2A': '♯2 (augmented 2nd)',
+  '3m': '♭3 (minor 3rd)',
+  '3M': '3rd (major 3rd)',
+  '4P': '4th (perfect 4th)',
+  '4A': '♯4 (tritone)',
+  '5d': '♭5 (tritone)',
+  '5P': '5th (perfect 5th)',
+  '5A': '♯5 (augmented 5th)',
+  '6m': '♭6 (minor 6th)',
+  '6M': '6th (major 6th)',
+  '7m': '♭7 (minor 7th)',
+  '7M': '7th (major 7th)',
+};
+
+/** Fallback by semitone count, for spellings like a diminished 4th that read oddly. */
+const ROLES_BY_SEMITONES = ['root', '♭2', '2nd', '♭3', '3rd', '4th', 'tritone', '5th', '♭6', '6th', '♭7', '7th'];
+
+export function role(root: string, note: string): string {
+  const named = ROLES[Interval.distance(root, note)];
+  if (named) return named;
+  return ROLES_BY_SEMITONES[(chromaOf(note) - chromaOf(root) + 12) % 12] ?? 'note';
 }

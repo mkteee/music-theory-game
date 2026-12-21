@@ -1,5 +1,5 @@
 import { Chord, Key, Note, Scale } from 'tonal';
-import { chromaOf, chromaSet, pretty, prettyList, sameChromas } from './notes';
+import { chromaOf, chromaSet, pretty, prettyList, role, sameChromas } from './notes';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -169,26 +169,149 @@ function sharedNotes(a: string, b: string): number {
 // Generators, one per topic
 // ---------------------------------------------------------------------------
 
+/** Same-root scales offered as wrong answers when asking for a scale's spelling. */
+const SCALE_ALTERNATIVES = [
+  { type: 'major', label: 'major', clue: 'major' },
+  { type: 'minor', label: 'natural minor', clue: 'natural minor' },
+  { type: 'dorian', label: 'Dorian', clue: 'minor with a raised 6th' },
+  { type: 'phrygian', label: 'Phrygian', clue: 'minor with a flat 2nd' },
+  { type: 'harmonic minor', label: 'harmonic minor', clue: 'minor with a raised 7th' },
+  { type: 'mixolydian', label: 'Mixolydian', clue: 'major with a flat 7th' },
+  { type: 'lydian', label: 'Lydian', clue: 'major with a raised 4th' },
+] as const;
+
+interface ScaleSpec {
+  topicId: TopicId;
+  root: string;
+  /** Tonal scale type, e.g. "minor" or "dorian". */
+  type: string;
+  /** Display name, e.g. "D minor". */
+  name: string;
+  /** The rule shown after answering, without the notes. */
+  rule: string;
+}
+
+/**
+ * A scale question in one of four formats, so scales are learned both on the keyboard and
+ * "in the head": select the notes, pick the correct spelling, name a degree, or spot the outsider.
+ */
+function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
+  const { topicId, root, type, name, rule } = spec;
+  const notes = Scale.get(`${root} ${type}`).notes;
+  const explanation = `${name}: ${prettyList(notes)}. ${rule}`;
+  const spelled = (ns: readonly string[]) => ns.map(pretty).join(' ');
+  const roll = rng();
+
+  if (roll < 0.4) {
+    return {
+      topicId,
+      prompt: `Select all notes of ${name}.`,
+      answer: { kind: 'notes', correct: notes, root, name, family: 'scale' },
+      explanation,
+    };
+  }
+
+  if (roll < 0.6) {
+    // Which spelling is right? Wrong options are other scales on the same root.
+    const correct = spelled(notes);
+    const whyNot: Record<string, string> = {};
+    for (const alt of shuffle(SCALE_ALTERNATIVES, rng)) {
+      const altNotes = Scale.get(`${root} ${alt.type}`).notes;
+      const option = spelled(altNotes);
+      if (option === correct || altNotes.some(hasDoubleAccidental) || option in whyNot) continue;
+      whyNot[option] = `That's ${pretty(root)} ${alt.label} (${alt.clue}).`;
+      if (Object.keys(whyNot).length === 3) break;
+    }
+    return {
+      topicId,
+      prompt: `Which of these is ${name}?`,
+      answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot },
+      explanation,
+    };
+  }
+
+  const scaleChromas = chromaSet(notes);
+
+  if (roll < 0.8) {
+    // Name a degree. Distractors: the same degree with the wrong accidental, and neighbouring degrees.
+    const degree = 1 + Math.floor(rng() * 6);
+    const target = notes[degree] ?? '';
+    const whyNot: Record<string, string> = {};
+    const seen = new Set([chromaOf(target)]);
+    const add = (note: string, why: string) => {
+      if (!note || hasDoubleAccidental(note) || seen.has(chromaOf(note))) return;
+      seen.add(chromaOf(note));
+      whyNot[pretty(note)] = why;
+    };
+    for (const shift of shuffle(['1A', '-1A'], rng)) {
+      const altered = Note.transpose(target, shift);
+      // Skip E♯-style spellings and alterations that land on another scale note.
+      if (/^(Fb|Cb|E#|B#)$/.test(altered) || scaleChromas.has(chromaOf(altered))) continue;
+      add(altered, `${pretty(altered)} would be the ${role(root, altered)}, but ${name} has the ${role(root, target)}.`);
+    }
+    for (const i of shuffle([degree - 1, degree + 1, degree + 2, degree - 2], rng)) {
+      const other = notes[(i + 7) % 7] ?? '';
+      add(other, `${pretty(other)} is the ${DEGREE_NAMES[(i + 7) % 7] ?? ''} note of ${name}.`);
+    }
+    const options = Object.keys(whyNot).slice(0, 3);
+    return {
+      topicId,
+      prompt: `What is the ${DEGREE_NAMES[degree] ?? ''} note of ${name}?`,
+      answer: { kind: 'choice', options: shuffle([pretty(target), ...options], rng), correct: pretty(target), whyNot },
+      explanation,
+    };
+  }
+
+  // Spot the outsider: a scale note with the wrong accidental.
+  let outsider = '';
+  while (!outsider) {
+    const candidate = Note.transpose(pick(notes, rng), rng() < 0.5 ? '1A' : '-1A');
+    if (!hasDoubleAccidental(candidate) && !/^(Fb|Cb|E#|B#)$/.test(candidate) && !scaleChromas.has(chromaOf(candidate))) {
+      outsider = candidate;
+    }
+  }
+  const insiders = shuffle(notes, rng).slice(0, 3);
+  return {
+    topicId,
+    prompt: `Which note is NOT in ${name}?`,
+    answer: {
+      kind: 'choice',
+      options: shuffle([pretty(outsider), ...insiders.map(pretty)], rng),
+      correct: pretty(outsider),
+      whyNot: Object.fromEntries(
+        insiders.map((n) => [pretty(n), `${pretty(n)} is the ${role(root, n)} of ${name}, so it belongs.`]),
+      ),
+    },
+    explanation,
+  };
+}
+
 function majorScaleQuestion(rng: Rng): Question {
   const root = pick(MAJOR_ROOTS, rng);
-  const notes = Scale.get(`${root} major`).notes;
-  return {
-    topicId: 'major-scales',
-    prompt: `Select all notes of ${pretty(root)} major.`,
-    answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} major`, family: 'scale' },
-    explanation: `${pretty(root)} major: ${prettyList(notes)}. Step pattern W-W-H-W-W-W-H (W = whole step, H = half step).`,
-  };
+  return scaleQuestion(
+    {
+      topicId: 'major-scales',
+      root,
+      type: 'major',
+      name: `${pretty(root)} major`,
+      rule: 'Step pattern W-W-H-W-W-W-H (W = whole step, H = half step).',
+    },
+    rng,
+  );
 }
 
 function minorScaleQuestion(rng: Rng): Question {
   const root = pick(MINOR_ROOTS, rng);
-  const notes = Scale.get(`${root} minor`).notes;
-  return {
-    topicId: 'minor-scales',
-    prompt: `Select all notes of ${pretty(root)} minor.`,
-    answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} minor`, family: 'scale' },
-    explanation: `${pretty(root)} natural minor: ${prettyList(notes)}. Step pattern W-H-W-W-H-W-W. Compared to major: ♭3, ♭6 and ♭7.`,
-  };
+  return scaleQuestion(
+    {
+      topicId: 'minor-scales',
+      root,
+      type: 'minor',
+      name: `${pretty(root)} minor`,
+      rule: 'Natural minor, step pattern W-H-W-W-H-W-W. Compared to major: ♭3, ♭6 and ♭7.',
+    },
+    rng,
+  );
 }
 
 const INTERVALS = [
@@ -408,25 +531,31 @@ const MODE_FACTS = [
 
 function modeQuestion(rng: Rng): Question {
   const roll = rng();
-  if (roll < 0.35) {
+  if (roll < 0.4) {
     const root = pick(DORIAN_ROOTS, rng);
-    const notes = Scale.get(`${root} dorian`).notes;
-    return {
-      topicId: 'modes',
-      prompt: `Select all notes of ${pretty(root)} Dorian.`,
-      answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} Dorian`, family: 'scale' },
-      explanation: `${pretty(root)} Dorian: ${prettyList(notes)}. Minor with a raised 6th: brighter, groovy minor (think deep/dub techno chords).`,
-    };
+    return scaleQuestion(
+      {
+        topicId: 'modes',
+        root,
+        type: 'dorian',
+        name: `${pretty(root)} Dorian`,
+        rule: 'Minor with a raised 6th: brighter, groovy minor (think deep/dub techno chords).',
+      },
+      rng,
+    );
   }
-  if (roll < 0.7) {
+  if (roll < 0.8) {
     const root = pick(PHRYGIAN_ROOTS, rng);
-    const notes = Scale.get(`${root} phrygian`).notes;
-    return {
-      topicId: 'modes',
-      prompt: `Select all notes of ${pretty(root)} Phrygian.`,
-      answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} Phrygian`, family: 'scale' },
-      explanation: `${pretty(root)} Phrygian: ${prettyList(notes)}. Minor with a flat 2nd: the dark, tense half-step above the root heard in a lot of hard and industrial techno.`,
-    };
+    return scaleQuestion(
+      {
+        topicId: 'modes',
+        root,
+        type: 'phrygian',
+        name: `${pretty(root)} Phrygian`,
+        rule: 'Minor with a flat 2nd: the dark, tense half-step above the root heard in a lot of hard and industrial techno.',
+      },
+      rng,
+    );
   }
   const fact = pick(MODE_FACTS, rng);
   return {
