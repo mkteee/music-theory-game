@@ -45,4 +45,8 @@ All versions are pinned exactly and `pnpm-lock.yaml` is committed.
 
 ## Deploying
 
-`pnpm build` produces static files. Serve them with the headers from `vite.config.ts` (`preview.headers`), in particular the Content-Security-Policy.
+The repo's `index.html` is the Vite *source* entry (it loads `/src/main.tsx`), so it can't be served as is. `pnpm build` compiles everything into `dist/`, and that folder is what gets hosted.
+
+GitHub Pages deploys automatically via `.github/workflows/deploy.yml` on every push to `main`: install with the frozen lockfile, lint, test, build with `BASE_PATH=/<repo>/`, upload `dist/`. One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+The build injects the Content-Security-Policy as a `<meta>` tag, because Pages can't set response headers. On a host that can, also send the headers from `vite.config.ts` (`preview.headers`).
