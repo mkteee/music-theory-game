@@ -125,11 +125,11 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
   return (
     <section className="card quiz">
       <div className="quiz-top">
-        <button type="button" className="link" onClick={onExit}>
-          ← {topic.title}
+        <button type="button" className="back" onClick={onExit}>
+          ← Topics
         </button>
         <span className="muted">
-          {index + 1}/{ROUND_LENGTH}
+          {index + 1}/{ROUND_LENGTH} · {topic.title}
         </span>
         <span className={combo >= 3 ? 'combo hot' : 'combo'}>{combo}× combo</span>
       </div>

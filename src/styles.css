@@ -102,7 +102,16 @@ h2 {
 .app {
   max-width: 900px;
   margin: 0 auto;
-  padding: 1rem;
+  /* Keep clear of the notch / home indicator when installed on an iPhone home screen. */
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+/* Keyboard hints are useless on touch screens. */
+@media (hover: none) {
+  kbd {
+    display: none;
+  }
 }
 
 /* Header ------------------------------------------------------------------ */
@@ -240,6 +249,27 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem;
+}
+
+.quiz-top > .muted {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.back,
+.combo {
+  white-space: nowrap;
+}
+
+.back {
+  min-height: 44px; /* Apple's minimum touch target */
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
 }
 
 .combo {
