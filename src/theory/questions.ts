@@ -70,8 +70,21 @@ export function getTopic(id: TopicId): Topic {
 }
 
 export type QuestionAnswer =
-  | { kind: 'choice'; options: string[]; correct: string }
-  | { kind: 'notes'; correct: string[] };
+  | {
+      kind: 'choice';
+      options: string[];
+      correct: string;
+      /** What each wrong option actually is, shown when it gets picked. */
+      whyNot: Record<string, string>;
+    }
+  | {
+      kind: 'notes';
+      correct: string[];
+      /** Root and display name of the scale/chord, used to explain wrong notes. */
+      root: string;
+      name: string;
+      family: 'scale' | 'chord';
+    };
 
 export interface Question {
   topicId: TopicId;
@@ -115,19 +128,41 @@ function buildOptions(correct: string, pool: readonly string[], rng: Rng, count 
   return shuffle([correct, ...distractors], rng);
 }
 
-/** Key/root options where no distractor is an enharmonic twin of the correct root (D# minor vs Eb minor). */
-function rootOptions(correctRoot: string, pool: readonly string[], suffix: string, rng: Rng): string[] {
-  const correctChroma = chromaOf(correctRoot);
-  const seen = new Set([correctChroma]);
-  const distractors: string[] = [];
-  for (const root of shuffle(pool, rng)) {
+/** The pool's spelling of a pitch class (so a computed A# becomes the pool's Bb). */
+function spellFromPool(root: string, pool: readonly string[]): string {
+  const chroma = chromaOf(root);
+  return pool.find((r) => chromaOf(r) === chroma) ?? root;
+}
+
+/**
+ * Key options for a relative-key question. Typical mistakes come first (`traps`), then random
+ * keys; no option is an enharmonic twin of another (D# minor vs Eb minor).
+ */
+function keyOptions(
+  correctRoot: string,
+  traps: readonly { root: string; why: string }[],
+  pool: readonly string[],
+  suffix: string,
+  describe: (root: string) => string,
+  rng: Rng,
+): { options: string[]; whyNot: Record<string, string> } {
+  const seen = new Set([chromaOf(correctRoot)]);
+  const whyNot: Record<string, string> = {};
+  const candidates = [...traps, ...shuffle(pool, rng).map((root) => ({ root, why: describe(root) }))];
+  for (const { root, why } of candidates) {
     const chroma = chromaOf(root);
     if (seen.has(chroma)) continue;
     seen.add(chroma);
-    distractors.push(`${pretty(root)}${suffix}`);
-    if (distractors.length === 3) break;
+    whyNot[`${pretty(spellFromPool(root, pool))}${suffix}`] = why;
+    if (seen.size === 4) break;
   }
-  return shuffle([`${pretty(correctRoot)}${suffix}`, ...distractors], rng);
+  return { options: shuffle([`${pretty(correctRoot)}${suffix}`, ...Object.keys(whyNot)], rng), whyNot };
+}
+
+/** Number of pitch classes two scales have in common. */
+function sharedNotes(a: string, b: string): number {
+  const other = chromaSet(Scale.get(b).notes);
+  return Scale.get(a).notes.filter((n) => other.has(chromaOf(n))).length;
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +175,7 @@ function majorScaleQuestion(rng: Rng): Question {
   return {
     topicId: 'major-scales',
     prompt: `Select all notes of ${pretty(root)} major.`,
-    answer: { kind: 'notes', correct: notes },
+    answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} major`, family: 'scale' },
     explanation: `${pretty(root)} major: ${prettyList(notes)}. Step pattern W-W-H-W-W-W-H (W = whole step, H = half step).`,
   };
 }
@@ -151,7 +186,7 @@ function minorScaleQuestion(rng: Rng): Question {
   return {
     topicId: 'minor-scales',
     prompt: `Select all notes of ${pretty(root)} minor.`,
-    answer: { kind: 'notes', correct: notes },
+    answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} minor`, family: 'scale' },
     explanation: `${pretty(root)} natural minor: ${prettyList(notes)}. Step pattern W-H-W-W-H-W-W. Compared to major: ♭3, ♭6 and ♭7.`,
   };
 }
@@ -184,11 +219,22 @@ function intervalQuestion(rng: Rng): Question {
     if (rng() < 0.5) {
       // "What note is a minor 3rd above A?" Distractors are the other intervals from the same root,
       // all with distinct semitone counts, so no distractor can be enharmonic to the answer.
-      const pool = INTERVALS.map((i) => Note.transpose(root, i.name)).filter((n) => !hasDoubleAccidental(n));
+      const whyNot: Record<string, string> = {};
+      for (const other of INTERVALS) {
+        const note = Note.transpose(root, other.name);
+        if (other !== interval && !hasDoubleAccidental(note)) {
+          whyNot[pretty(note)] = `${pretty(note)} is a ${other.label} above ${pretty(root)} (${other.semitones} semitones), not a ${interval.label} (${interval.semitones}).`;
+        }
+      }
       return {
         topicId: 'intervals',
         prompt: `Which note is a ${interval.label} above ${pretty(root)}?`,
-        answer: { kind: 'choice', options: buildOptions(pretty(target), pool.map(pretty), rng), correct: pretty(target) },
+        answer: {
+          kind: 'choice',
+          options: buildOptions(pretty(target), Object.keys(whyNot), rng),
+          correct: pretty(target),
+          whyNot,
+        },
         explanation,
       };
     }
@@ -203,6 +249,12 @@ function intervalQuestion(rng: Rng): Question {
           rng,
         ),
         correct: interval.label,
+        whyNot: Object.fromEntries(
+          INTERVALS.filter((i) => i !== interval).map((i) => [
+            i.label,
+            `A ${i.label} is ${i.semitones} semitones, but ${pretty(root)} → ${pretty(target)} is ${interval.semitones}.`,
+          ]),
+        ),
       },
       explanation,
     };
@@ -213,27 +265,49 @@ function relativeKeyQuestion(rng: Rng): Question {
   if (rng() < 0.5) {
     const minorRoot = pick(MINOR_ROOTS, rng);
     const majorRoot = Key.minorKey(minorRoot).relativeMajor;
+    const minorName = `${pretty(minorRoot)} minor`;
+    const { options, whyNot } = keyOptions(
+      majorRoot,
+      [
+        { root: minorRoot, why: `That's the parallel major: same root as ${minorName}, but 3 different notes.` },
+        {
+          root: Note.transpose(minorRoot, '-3m'),
+          why: `Wrong direction: the relative major is a minor 3rd above the minor root, not below.`,
+        },
+      ],
+      MAJOR_ROOTS,
+      ' major',
+      (root) => `${pretty(root)} major shares only ${sharedNotes(`${root} major`, `${minorRoot} minor`)} of 7 notes with ${minorName}.`,
+      rng,
+    );
     return {
       topicId: 'relative-keys',
-      prompt: `What is the relative major of ${pretty(minorRoot)} minor?`,
-      answer: {
-        kind: 'choice',
-        options: rootOptions(majorRoot, MAJOR_ROOTS, ' major', rng),
-        correct: `${pretty(majorRoot)} major`,
-      },
+      prompt: `What is the relative major of ${minorName}?`,
+      answer: { kind: 'choice', options, correct: `${pretty(majorRoot)} major`, whyNot },
       explanation: `${pretty(minorRoot)} minor and ${pretty(majorRoot)} major share the same 7 notes. The relative major is a minor 3rd (3 semitones) above the minor root.`,
     };
   }
   const majorRoot = pick(MAJOR_ROOTS, rng);
   const minorRoot = Key.majorKey(majorRoot).minorRelative;
+  const majorName = `${pretty(majorRoot)} major`;
+  const { options, whyNot } = keyOptions(
+    minorRoot,
+    [
+      { root: majorRoot, why: `That's the parallel minor: same root as ${majorName}, but 3 different notes.` },
+      {
+        root: Note.transpose(majorRoot, '3m'),
+        why: `Wrong direction: the relative minor is a minor 3rd below the major root, not above.`,
+      },
+    ],
+    MINOR_ROOTS,
+    ' minor',
+    (root) => `${pretty(root)} minor shares only ${sharedNotes(`${root} minor`, `${majorRoot} major`)} of 7 notes with ${majorName}.`,
+    rng,
+  );
   return {
     topicId: 'relative-keys',
-    prompt: `What is the relative minor of ${pretty(majorRoot)} major?`,
-    answer: {
-      kind: 'choice',
-      options: rootOptions(minorRoot, MINOR_ROOTS, ' minor', rng),
-      correct: `${pretty(minorRoot)} minor`,
-    },
+    prompt: `What is the relative minor of ${majorName}?`,
+    answer: { kind: 'choice', options, correct: `${pretty(minorRoot)} minor`, whyNot },
     explanation: `${pretty(majorRoot)} major and ${pretty(minorRoot)} minor share the same 7 notes. The relative minor is a minor 3rd (3 semitones) below the major root, i.e. its 6th degree.`,
   };
 }
@@ -252,7 +326,7 @@ function triadQuestion(rng: Rng): Question {
   return {
     topicId: 'triads',
     prompt: `Select the notes of ${pretty(root)} ${type.name} (${pretty(root)}${type.symbol}).`,
-    answer: { kind: 'notes', correct: notes },
+    answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} ${type.name}`, family: 'chord' },
     explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}. A ${type.name} triad is ${type.recipe}.`,
   };
 }
@@ -281,7 +355,17 @@ function chordsInKeyQuestion(rng: Rng): Question {
     return {
       topicId: 'chords-in-key',
       prompt: `In ${keyName}, which triad is built on the ${DEGREE_NAMES[degree] ?? ''} degree (${numerals[degree] ?? ''})?`,
-      answer: { kind: 'choice', options: buildOptions(correct, triads.map(pretty), rng), correct },
+      answer: {
+        kind: 'choice',
+        options: buildOptions(correct, triads.map(pretty), rng),
+        correct,
+        whyNot: Object.fromEntries(
+          triads.map((t, i) => [
+            pretty(t),
+            `${pretty(t)} is the ${numerals[i] ?? ''} chord, built on the ${DEGREE_NAMES[i] ?? ''} degree.`,
+          ]),
+        ),
+      },
       explanation: `${keyName}: ${overview}. Upper-case numerals are major chords, lower-case minor, ° diminished.`,
     };
   }
@@ -299,7 +383,17 @@ function chordsInKeyQuestion(rng: Rng): Question {
   return {
     topicId: 'chords-in-key',
     prompt: `Which chord is NOT in ${keyName}?`,
-    answer: { kind: 'choice', options: shuffle([correct, ...insiders.map(pretty)], rng), correct },
+    answer: {
+      kind: 'choice',
+      options: shuffle([correct, ...insiders.map(pretty)], rng),
+      correct,
+      whyNot: Object.fromEntries(
+        insiders.map((t) => [
+          pretty(t),
+          `${pretty(t)} is the ${numerals[triads.indexOf(t)] ?? ''} chord of ${keyName}, so it belongs.`,
+        ]),
+      ),
+    },
     explanation: `${correct} (${prettyList(Chord.get(outsider).notes)}) uses notes outside the key. ${keyName}: ${overview}.`,
   };
 }
@@ -320,7 +414,7 @@ function modeQuestion(rng: Rng): Question {
     return {
       topicId: 'modes',
       prompt: `Select all notes of ${pretty(root)} Dorian.`,
-      answer: { kind: 'notes', correct: notes },
+      answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} Dorian`, family: 'scale' },
       explanation: `${pretty(root)} Dorian: ${prettyList(notes)}. Minor with a raised 6th: brighter, groovy minor (think deep/dub techno chords).`,
     };
   }
@@ -330,7 +424,7 @@ function modeQuestion(rng: Rng): Question {
     return {
       topicId: 'modes',
       prompt: `Select all notes of ${pretty(root)} Phrygian.`,
-      answer: { kind: 'notes', correct: notes },
+      answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} Phrygian`, family: 'scale' },
       explanation: `${pretty(root)} Phrygian: ${prettyList(notes)}. Minor with a flat 2nd: the dark, tense half-step above the root heard in a lot of hard and industrial techno.`,
     };
   }
@@ -346,6 +440,7 @@ function modeQuestion(rng: Rng): Question {
         rng,
       ),
       correct: fact.mode,
+      whyNot: Object.fromEntries(MODE_FACTS.map((f) => [f.mode, `${f.mode} is ${f.clue}.`])),
     },
     explanation: MODE_FACTS.map((f) => `${f.mode}: ${f.clue}`).join('. ') + '.',
   };

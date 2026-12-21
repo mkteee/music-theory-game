@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
+import { mistakeFeedback } from '../theory/feedback';
 import { chromaSet } from '../theory/notes';
 import { checkAnswer, generateQuestion, getTopic, type Question, type TopicId, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
@@ -19,6 +20,8 @@ interface Feedback {
   correct: boolean;
   xpGained: number;
   leveledUp: boolean;
+  /** Specific explanation of what went wrong (empty when correct). */
+  mistakes: string[];
 }
 
 function nextQuestion(topicId: TopicId, previous?: Question): Question {
@@ -49,7 +52,12 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
       const result = applyAnswer(progress, { topicId, correct, combo: newCombo, today: localDay(new Date()) });
       onProgress(result.progress);
       setCombo(newCombo);
-      setFeedback({ correct, xpGained: result.xpGained, leveledUp: result.leveledUp });
+      setFeedback({
+        correct,
+        xpGained: result.xpGained,
+        leveledUp: result.leveledUp,
+        mistakes: mistakeFeedback(question, response),
+      });
       setRound((r) => ({
         correct: r.correct + (correct ? 1 : 0),
         xp: r.xp + result.xpGained,
@@ -175,7 +183,17 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         <div className={feedback.correct ? 'feedback good' : 'feedback bad'} role="status">
           <strong>{feedback.correct ? `Correct! +${feedback.xpGained} XP` : 'Not quite.'}</strong>
           {feedback.leveledUp && <span className="levelup">LEVEL UP → {levelForXp(progress.xp)}</span>}
-          <p>{question.explanation}</p>
+          {feedback.mistakes.length > 0 && (
+            <ul className="mistakes">
+              {feedback.mistakes.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <p className={feedback.correct ? undefined : 'rule'}>
+            {!feedback.correct && <span className="rule-label">Rule</span>}
+            {question.explanation}
+          </p>
           <button type="button" className="primary" onClick={next} autoFocus>
             {index + 1 >= ROUND_LENGTH ? 'Finish round' : 'Next'} <kbd>Enter</kbd>
           </button>
