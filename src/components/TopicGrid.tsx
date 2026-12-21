@@ -1,0 +1,42 @@
+import { levelForXp, type Progress } from '../game/progress';
+import { TOPICS, type TopicId } from '../theory/questions';
+
+interface Props {
+  progress: Progress;
+  onStart: (topicId: TopicId) => void;
+}
+
+export function TopicGrid({ progress, onStart }: Props) {
+  const level = levelForXp(progress.xp);
+  return (
+    <section>
+      <h2>Pick a track</h2>
+      <div className="topic-grid">
+        {TOPICS.map((topic) => {
+          const locked = level < topic.unlockLevel;
+          const stats = progress.topics[topic.id];
+          const accuracy = stats?.answered ? Math.round((stats.correct / stats.answered) * 100) : null;
+          return (
+            <button
+              type="button"
+              key={topic.id}
+              className={locked ? 'topic locked' : 'topic'}
+              disabled={locked}
+              onClick={() => { onStart(topic.id); }}
+            >
+              <strong>{topic.title}</strong>
+              <span className="muted">{topic.description}</span>
+              <span className="topic-meta">
+                {locked
+                  ? `🔒 Unlocks at level ${topic.unlockLevel}`
+                  : stats
+                    ? `${stats.correct}/${stats.answered} correct · ${accuracy ?? 0}%`
+                    : 'New'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

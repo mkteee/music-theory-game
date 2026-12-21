@@ -1,0 +1,13 @@
+# Supply-chain hardening. See https://pnpm.io/settings
+# Don't install versions published less than 24h ago (most malicious releases are pulled within hours).
+minimumReleaseAge: 1440
+# Fail if a package's publish provenance gets weaker than in earlier versions (e.g. trusted publisher -> plain token).
+trustPolicy: no-downgrade
+# Fail the install when any dependency has an install script that hasn't been reviewed.
+strictDepBuilds: true
+# Transitive deps may only come from the registry, not from git URLs or tarballs.
+blockExoticSubdeps: true
+# Packages allowed to run install scripts. Keep empty unless a reviewed package needs it.
+allowBuilds: {}
+# Pin exact versions when running `pnpm add`.
+saveExact: true

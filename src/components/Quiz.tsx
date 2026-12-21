@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useState } from 'react';
+import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
+import { chromaSet } from '../theory/notes';
+import { checkAnswer, generateQuestion, getTopic, type Question, type TopicId, type UserResponse } from '../theory/questions';
+import { ChoiceList } from './ChoiceList';
+import { NotePicker } from './NotePicker';
+
+const ROUND_LENGTH = 10;
+
+interface Props {
+  topicId: TopicId;
+  progress: Progress;
+  onProgress: (progress: Progress) => void;
+  onAgain: () => void;
+  onExit: () => void;
+}
+
+interface Feedback {
+  correct: boolean;
+  xpGained: number;
+  leveledUp: boolean;
+}
+
+function nextQuestion(topicId: TopicId, previous?: Question): Question {
+  // Avoid asking the exact same thing twice in a row.
+  for (let i = 0; i < 5; i++) {
+    const q = generateQuestion(topicId);
+    if (q.prompt !== previous?.prompt) return q;
+  }
+  return generateQuestion(topicId);
+}
+
+export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) {
+  const topic = getTopic(topicId);
+  const [question, setQuestion] = useState(() => nextQuestion(topicId));
+  const [index, setIndex] = useState(0);
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [combo, setCombo] = useState(0);
+  const [round, setRound] = useState({ correct: 0, xp: 0, bestCombo: 0 });
+  const [done, setDone] = useState(false);
+
+  const submit = useCallback(
+    (response: UserResponse) => {
+      if (feedback) return;
+      const correct = checkAnswer(question, response);
+      const newCombo = correct ? combo + 1 : 0;
+      const result = applyAnswer(progress, { topicId, correct, combo: newCombo, today: localDay(new Date()) });
+      onProgress(result.progress);
+      setCombo(newCombo);
+      setFeedback({ correct, xpGained: result.xpGained, leveledUp: result.leveledUp });
+      setRound((r) => ({
+        correct: r.correct + (correct ? 1 : 0),
+        xp: r.xp + result.xpGained,
+        bestCombo: Math.max(r.bestCombo, newCombo),
+      }));
+    },
+    [feedback, question, combo, progress, topicId, onProgress],
+  );
+
+  const next = useCallback(() => {
+    if (index + 1 >= ROUND_LENGTH) {
+      setDone(true);
+      return;
+    }
+    setIndex(index + 1);
+    setQuestion(nextQuestion(topicId, question));
+    setSelected(new Set());
+    setPicked(null);
+    setFeedback(null);
+  }, [index, topicId, question]);
+
+  const pick = useCallback(
+    (option: string) => {
+      setPicked(option);
+      submit({ kind: 'choice', value: option });
+    },
+    [submit],
+  );
+
+  // Keyboard: Enter checks/continues, 1–4 picks an option.
+  useEffect(() => {
+    if (done) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (feedback) next();
+        else if (question.answer.kind === 'notes' && selected.size > 0) submit({ kind: 'notes', chromas: selected });
+        return;
+      }
+      if (!feedback && question.answer.kind === 'choice') {
+        const option = question.answer.options[Number(e.key) - 1];
+        if (option !== undefined) pick(option);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); };
+  }, [done, feedback, question, selected, next, submit, pick]);
+
+  if (done) {
+    return (
+      <section className="card summary">
+        <h2>Round complete</h2>
+        <p className="big">
+          {round.correct}/{ROUND_LENGTH}
+        </p>
+        <p>
+          +{round.xp} XP · best combo {round.bestCombo}× · level {levelForXp(progress.xp)}
+        </p>
+        <p className="muted">{round.correct === ROUND_LENGTH ? 'Flawless set. 🏆' : round.correct >= 7 ? 'Solid set.' : 'Keep digging, it sticks with repetition.'}</p>
+        <div className="row">
+          <button type="button" className="primary" onClick={onAgain}>
+            Play again
+          </button>
+          <button type="button" onClick={onExit}>
+            Back to topics
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const { answer } = question;
+  return (
+    <section className="card quiz">
+      <div className="quiz-top">
+        <button type="button" className="link" onClick={onExit}>
+          ← {topic.title}
+        </button>
+        <span className="muted">
+          {index + 1}/{ROUND_LENGTH}
+        </span>
+        <span className={combo >= 3 ? 'combo hot' : 'combo'}>{combo}× combo</span>
+      </div>
+      <div className="round-bar">
+        <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
+      </div>
+
+      <h2 className="prompt">{question.prompt}</h2>
+
+      {answer.kind === 'choice' ? (
+        <ChoiceList options={answer.options} picked={picked} correct={feedback ? answer.correct : undefined} onPick={pick} />
+      ) : (
+        <>
+          <NotePicker
+            selected={selected}
+            solution={feedback ? chromaSet(answer.correct) : undefined}
+            onToggle={(chroma) => {
+              setSelected((prev) => {
+                const s = new Set(prev);
+                if (s.has(chroma)) s.delete(chroma);
+                else s.add(chroma);
+                return s;
+              });
+            }}
+          />
+          {!feedback && (
+            <div className="row">
+              <button
+                type="button"
+                className="primary"
+                disabled={selected.size === 0}
+                onClick={() => { submit({ kind: 'notes', chromas: selected }); }}
+              >
+                Check <kbd>Enter</kbd>
+              </button>
+              <span className="muted">{selected.size} selected</span>
+            </div>
+          )}
+        </>
+      )}
+
+      {feedback && (
+        <div className={feedback.correct ? 'feedback good' : 'feedback bad'} role="status">
+          <strong>{feedback.correct ? `Correct! +${feedback.xpGained} XP` : 'Not quite.'}</strong>
+          {feedback.leveledUp && <span className="levelup">LEVEL UP → {levelForXp(progress.xp)}</span>}
+          <p>{question.explanation}</p>
+          <button type="button" className="primary" onClick={next} autoFocus>
+            {index + 1 >= ROUND_LENGTH ? 'Finish round' : 'Next'} <kbd>Enter</kbd>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

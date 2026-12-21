@@ -1,0 +1,212 @@
+import { TOPICS, type TopicId } from '../theory/questions';
+
+export const STORAGE_KEY = 'technotheory.progress.v1';
+
+export interface TopicStats {
+  answered: number;
+  correct: number;
+}
+
+export interface Progress {
+  version: 1;
+  xp: number;
+  answered: number;
+  correct: number;
+  bestCombo: number;
+  dailyStreak: number;
+  bestDailyStreak: number;
+  /** Local calendar day (YYYY-MM-DD) of the last answer. */
+  lastPlayedDay: string | null;
+  topics: Partial<Record<TopicId, TopicStats>>;
+}
+
+export function emptyProgress(): Progress {
+  return {
+    version: 1,
+    xp: 0,
+    answered: 0,
+    correct: 0,
+    bestCombo: 0,
+    dailyStreak: 0,
+    bestDailyStreak: 0,
+    lastPlayedDay: null,
+    topics: {},
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Levels and XP
+// ---------------------------------------------------------------------------
+
+/** Total XP needed to reach `level`: 0, 50, 150, 300, 500, 750, … */
+export function xpForLevel(level: number): number {
+  return 25 * level * (level - 1);
+}
+
+export function levelForXp(xp: number): number {
+  let level = 1;
+  while (xp >= xpForLevel(level + 1)) level++;
+  return level;
+}
+
+/** 10 XP per correct answer, plus 2 XP per combo step (capped at +20). */
+export function xpForAnswer(correct: boolean, combo: number): number {
+  if (!correct) return 0;
+  return 10 + Math.min(Math.max(combo - 1, 0), 10) * 2;
+}
+
+// ---------------------------------------------------------------------------
+// Days and streaks
+// ---------------------------------------------------------------------------
+
+export function localDay(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function daysBetween(fromDay: string, toDay: string): number {
+  return Math.round((Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000);
+}
+
+/** The streak as it stands today: it is lost once a full day was skipped. */
+export function currentDailyStreak(progress: Progress, today: string): number {
+  if (progress.lastPlayedDay === null) return 0;
+  return daysBetween(progress.lastPlayedDay, today) <= 1 ? progress.dailyStreak : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Applying an answer (pure: returns a new Progress)
+// ---------------------------------------------------------------------------
+
+export interface AnswerEvent {
+  topicId: TopicId;
+  correct: boolean;
+  /** Consecutive correct answers including this one (0 if wrong). */
+  combo: number;
+  today: string;
+}
+
+export interface AnswerResult {
+  progress: Progress;
+  xpGained: number;
+  leveledUp: boolean;
+}
+
+export function applyAnswer(progress: Progress, event: AnswerEvent): AnswerResult {
+  const xpGained = xpForAnswer(event.correct, event.combo);
+  const topic = progress.topics[event.topicId] ?? { answered: 0, correct: 0 };
+
+  let dailyStreak: number;
+  if (progress.lastPlayedDay === null) dailyStreak = 1;
+  else {
+    const gap = daysBetween(progress.lastPlayedDay, event.today);
+    dailyStreak = gap === 0 ? Math.max(progress.dailyStreak, 1) : gap === 1 ? progress.dailyStreak + 1 : 1;
+  }
+
+  const next: Progress = {
+    ...progress,
+    xp: progress.xp + xpGained,
+    answered: progress.answered + 1,
+    correct: progress.correct + (event.correct ? 1 : 0),
+    bestCombo: Math.max(progress.bestCombo, event.combo),
+    dailyStreak,
+    bestDailyStreak: Math.max(progress.bestDailyStreak, dailyStreak),
+    lastPlayedDay: event.today,
+    topics: {
+      ...progress.topics,
+      [event.topicId]: {
+        answered: topic.answered + 1,
+        correct: topic.correct + (event.correct ? 1 : 0),
+      },
+    },
+  };
+  return { progress: next, xpGained, leveledUp: levelForXp(next.xp) > levelForXp(progress.xp) };
+}
+
+// ---------------------------------------------------------------------------
+// Badges
+// ---------------------------------------------------------------------------
+
+export interface Badge {
+  id: string;
+  title: string;
+  description: string;
+  earned: boolean;
+}
+
+export function badges(p: Progress): Badge[] {
+  const allTopics = TOPICS.every((t) => (p.topics[t.id]?.correct ?? 0) > 0);
+  return [
+    { id: 'first-hit', title: 'First hit', description: 'Answer a question correctly', earned: p.correct >= 1 },
+    { id: 'groove', title: 'In the groove', description: 'Reach a 10× combo', earned: p.bestCombo >= 10 },
+    { id: 'peak-time', title: 'Peak time', description: 'Reach a 25× combo', earned: p.bestCombo >= 25 },
+    { id: 'century', title: 'Century', description: '100 correct answers', earned: p.correct >= 100 },
+    { id: 'level-5', title: 'Headliner', description: 'Reach level 5', earned: levelForXp(p.xp) >= 5 },
+    { id: 'week', title: 'Residency', description: 'Practice 7 days in a row', earned: p.bestDailyStreak >= 7 },
+    { id: 'full-rig', title: 'Full rig', description: 'Score in every topic', earned: allTopics },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Persistence. localStorage is user-editable, so everything read back is validated.
+// ---------------------------------------------------------------------------
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+export function parseProgress(raw: string | null): Progress {
+  if (raw === null) return emptyProgress();
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return emptyProgress();
+  }
+  if (typeof data !== 'object' || data === null) return emptyProgress();
+  const d = data as Record<string, unknown>;
+  const counts = ['xp', 'answered', 'correct', 'bestCombo', 'dailyStreak', 'bestDailyStreak'] as const;
+  if (d.version !== 1 || !counts.every((k) => isCount(d[k]))) return emptyProgress();
+  if (d.lastPlayedDay !== null && !isDay(d.lastPlayedDay)) return emptyProgress();
+
+  const topics: Partial<Record<TopicId, TopicStats>> = {};
+  const rawTopics = d.topics;
+  if (typeof rawTopics === 'object' && rawTopics !== null) {
+    for (const { id } of TOPICS) {
+      const t: unknown = (rawTopics as Record<string, unknown>)[id];
+      if (typeof t !== 'object' || t === null) continue;
+      const { answered, correct } = t as Record<string, unknown>;
+      if (isCount(answered) && isCount(correct) && correct <= answered) topics[id] = { answered, correct };
+    }
+  }
+
+  return {
+    version: 1,
+    xp: d.xp as number,
+    answered: d.answered as number,
+    correct: d.correct as number,
+    bestCombo: d.bestCombo as number,
+    dailyStreak: d.dailyStreak as number,
+    bestDailyStreak: d.bestDailyStreak as number,
+    lastPlayedDay: d.lastPlayedDay,
+    topics,
+  };
+}
+
+export function loadProgress(storage: Pick<Storage, 'getItem'>): Progress {
+  try {
+    return parseProgress(storage.getItem(STORAGE_KEY));
+  } catch {
+    // Storage can throw (privacy mode, disabled cookies). Play without persistence.
+    return emptyProgress();
+  }
+}
+
+export function saveProgress(storage: Pick<Storage, 'setItem'>, progress: Progress): void {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  } catch {
+    // Quota exceeded or storage disabled: progress stays in memory for this session.
+  }
+}

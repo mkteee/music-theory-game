@@ -1,0 +1,48 @@
+# Techno Theory
+
+A gamified quiz for learning the music theory behind techno: scales, intervals, chords, keys and modes.
+Fully client-side (Vite + React + TypeScript). Questions are generated and checked with [Tonal](https://github.com/tonaljs/tonal), and progress (XP, levels, streaks, badges) lives in `localStorage`.
+
+## Getting started
+
+Requires [pnpm](https://pnpm.io) 12. pnpm downloads the pinned Node.js version (see `devEngines` in `package.json`) on first install, so the system Node version does not matter.
+
+```bash
+pnpm install
+pnpm dev        # http://127.0.0.1:5173
+```
+
+| Command          | What it does                                        |
+| ---------------- | --------------------------------------------------- |
+| `pnpm dev`       | Dev server with hot reload                          |
+| `pnpm test`      | Unit tests (Vitest)                                 |
+| `pnpm lint`      | ESLint (type-aware, strict)                         |
+| `pnpm typecheck` | TypeScript project build check                      |
+| `pnpm build`     | Production build into `dist/`                       |
+| `pnpm preview`   | Serve `dist/` locally with the production CSP       |
+
+## Project layout
+
+```
+src/
+  theory/      pure music theory: question generators, answer checking (no React)
+  game/        pure game logic: XP, levels, streaks, badges, localStorage (validated)
+  components/  React UI (topic grid, quiz, piano note picker)
+```
+
+`theory/` and `game/` are framework-free and covered by unit tests; the UI only wires them together.
+
+## Supply-chain settings
+
+`pnpm-workspace.yaml` hardens installs:
+
+- `minimumReleaseAge: 1440`: versions younger than 24 h are not installed.
+- `trustPolicy: no-downgrade`: fails if a package's publish provenance gets weaker.
+- `strictDepBuilds: true` + `allowBuilds: {}`: no dependency may run install scripts.
+- `blockExoticSubdeps: true`: transitive deps only from the registry.
+
+All versions are pinned exactly and `pnpm-lock.yaml` is committed.
+
+## Deploying
+
+`pnpm build` produces static files. Serve them with the headers from `vite.config.ts` (`preview.headers`), in particular the Content-Security-Policy.
