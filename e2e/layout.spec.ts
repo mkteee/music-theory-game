@@ -76,3 +76,36 @@ test('nothing on the home screen is wider than the screen', async ({ page }) => 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test('"Clear" deselects all notes without scrolling the piano back', async ({ page }) => {
+  await open(page);
+  await openCustomize(page, 'Minor scales');
+  await page.getByRole('button', { name: 'Piano', exact: true }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  // The lesson opens first on the first visit.
+  const skip = page.getByRole('button', { name: 'Skip' });
+  const quiz = page.locator('section.quiz');
+  await expect(skip.or(quiz)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+
+  const clear = quiz.getByRole('button', { name: 'Clear selected notes' });
+  const selected = quiz.locator('.piano .selected');
+  await expect(clear).toBeDisabled();
+
+  await quiz.getByRole('button', { name: 'C, octave 1', exact: true }).click();
+  await quiz.getByRole('button', { name: 'B, octave 2', exact: true }).click();
+  await expect(selected).toHaveCount(2);
+  await expect(clear).toBeInViewport({ ratio: 1 });
+  const scroll = () => quiz.locator('.piano-scroll').evaluate((e) => e.scrollLeft);
+  const before = await scroll();
+  await clear.click();
+  await expect(selected).toHaveCount(0);
+  await expect(clear).toBeDisabled();
+  expect(await scroll()).toBe(before);
+
+  // By keyboard, Enter must not check the answer.
+  await quiz.getByRole('button', { name: 'B, octave 2', exact: true }).click();
+  await clear.press('Enter');
+  await expect(selected).toHaveCount(0);
+  await expect(quiz.locator('.feedback')).toHaveCount(0);
+});

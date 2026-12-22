@@ -596,6 +596,15 @@ textarea {
   background: color-mix(in srgb, var(--good) 30%, var(--key, var(--surface-2))) !important;
 }
 
+.check button {
+  min-height: 44px;
+}
+
+/* Away from "Check", so it isn't tapped by accident. */
+.check .clear {
+  margin-left: auto;
+}
+
 .choice mark {
   color: inherit;
   background: none;

@@ -151,6 +151,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
   }
 
   const { answer } = question;
+  const noteCount = chromasOfKeys(selected).size;
   return (
     <section className="quiz screen" aria-label={sessionTitle(session)}>
       <div className="quiz-top">
@@ -222,7 +223,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
             }}
           />
           {!feedback && (
-            <div className="row">
+            <div className="row check">
               <button
                 type="button"
                 className="primary"
@@ -231,7 +232,20 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
               >
                 Check <kbd>Enter</kbd>
               </button>
-              <span className="muted">{chromasOfKeys(selected).size} {chromasOfKeys(selected).size === 1 ? 'note' : 'notes'} selected</span>
+              <span className="muted">
+                {noteCount} {noteCount === 1 ? 'note' : 'notes'} selected
+              </span>
+              <button
+                type="button"
+                className="clear"
+                aria-label="Clear selected notes"
+                disabled={selected.size === 0}
+                onClick={() => { setSelected(new Set()); }}
+                // Enter on this button clears, instead of checking the answer.
+                onKeyDown={(e) => { if (e.key === 'Enter') e.stopPropagation(); }}
+              >
+                Clear
+              </button>
             </div>
           )}
         </>
