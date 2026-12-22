@@ -3,9 +3,11 @@ import { currentDailyStreak, levelForXp, localDay, xpForLevel, type Progress } f
 interface Props {
   progress: Progress;
   onHome: () => void;
+  /** Only offered on the topic list, so a round isn't lost to a stray tap. */
+  onSettings?: (() => void) | undefined;
 }
 
-export function Header({ progress, onHome }: Props) {
+export function Header({ progress, onHome, onSettings }: Props) {
   const level = levelForXp(progress.xp);
   const floor = xpForLevel(level);
   const ceiling = xpForLevel(level + 1);
@@ -15,9 +17,16 @@ export function Header({ progress, onHome }: Props) {
 
   return (
     <header className="header">
-      <button type="button" className="logo" onClick={onHome}>
-        TECHNO<span>THEORY</span>
-      </button>
+      <div className="header-top">
+        <button type="button" className="logo" onClick={onHome}>
+          TECHNO<span>THEORY</span>
+        </button>
+        {onSettings && (
+          <button type="button" className="settings-button" onClick={onSettings}>
+            Settings
+          </button>
+        )}
+      </div>
       <div className="stats">
         <div className="level" title={`${progress.xp} XP total`}>
           <span className="level-badge">LV {level}</span>

@@ -1,0 +1,28 @@
+name: Training reminder
+
+on:
+  schedule:
+    # Aimed at 22:00. GitHub often starts scheduled runs some minutes late, most of all at the
+    # full hour, hence a few minutes early.
+    - cron: '57 21 * * *'
+      timezone: 'Europe/Berlin'
+  workflow_dispatch: # "Run workflow" sends a test push
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Send push
+        run: node scripts/send-reminder.mjs
+        env:
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

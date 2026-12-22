@@ -34,7 +34,14 @@ async function checkDist(dir) {
     if (body.length === 0) fail(`${file} is empty`);
     console.log(`✓ ${url}`);
   }
+  for (const file of APP_FILES) {
+    await readFile(join(dir, file)).catch(() => fail(`${file} is missing from ${dir}`));
+    console.log(`✓ ${file}`);
+  }
 }
+
+// Needed for the home screen app and its reminders; index.html doesn't reveal if they're missing.
+const APP_FILES = ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 async function fetchRetry(url, attempts = 6) {
   for (let i = 1; ; i++) {
@@ -59,6 +66,10 @@ async function checkLive(pageUrl) {
     const expected = url.endsWith('.js') ? 'javascript' : 'css';
     if (!type.includes(expected)) fail(`${url} served as "${type}", expected ${expected}`);
     console.log(`✓ ${url} (${type})`);
+  }
+  for (const file of APP_FILES) {
+    await fetchRetry(new URL(file + bust, pageUrl).href);
+    console.log(`✓ ${file}`);
   }
 }
 

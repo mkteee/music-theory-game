@@ -51,6 +51,23 @@ src/
 
 All versions are pinned exactly and `pnpm-lock.yaml` is committed.
 
+## Daily reminder
+
+`.github/workflows/reminder.yml` sends one web push a day around 22:00 Europe/Berlin. There is no backend: the push is empty, and the service worker (`public/sw.js`) picks the text on the phone from the last training day and streak.
+
+Setup:
+
+1. Open the app from the iPhone home screen, go to **Settings → Turn on reminders** and copy the subscription.
+2. Under **Settings → Secrets and variables → Actions** in the GitHub repo, add `PUSH_SUBSCRIPTION` (the copied text) and `VAPID_PRIVATE_KEY` (content of `.secrets/vapid-private-key.txt`).
+3. Test it with **Actions → Training reminder → Run workflow**.
+
+Things to know:
+
+- To change the time, edit `cron` in the workflow and the text in `src/components/Settings.tsx`. GitHub may start scheduled runs late.
+- GitHub disables schedules in public repos after 60 days without repo activity. Re-enable the workflow in the Actions tab.
+- If the run fails with "subscription has expired", repeat step 1 and update the secret.
+- The key pair comes from `node scripts/generate-push-key.mjs`. A new pair invalidates existing subscriptions.
+
 ## Deploying
 
 The repo's `index.html` is the Vite *source* entry (it loads `/src/main.tsx`), so it can't be served as is. `pnpm build` compiles everything into `dist/`, and that folder is what gets hosted.

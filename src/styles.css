@@ -126,6 +126,48 @@ h2 {
   border-bottom: 1px solid var(--border);
 }
 
+.header-top {
+  display: flex;
+  flex: 1 0 auto;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-button {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.settings > div {
+  margin-top: 2rem;
+}
+
+.settings p {
+  line-height: 1.5;
+}
+
+.settings a {
+  color: var(--accent);
+}
+
+textarea {
+  width: 100%;
+  padding: 0.75rem;
+  /* iOS zooms into fields with text smaller than 16px. */
+  font: 16px ui-monospace, monospace;
+  color: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.settings textarea + .row {
+  margin: 0.5rem 0 1rem;
+}
+
 .logo {
   background: none;
   border: none;

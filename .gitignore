@@ -8,3 +8,6 @@ coverage
 .playwright-browsers
 playwright-report
 test-results
+
+# Local copies of keys that belong in GitHub Actions secrets. Never commit.
+.secrets

@@ -156,19 +156,19 @@ export function badges(p: Progress): Badge[] {
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-export function parseProgress(raw: string | null): Progress {
-  if (raw === null) return emptyProgress();
+/** Validates exported or stored progress. Returns null if it isn't usable. */
+export function decodeProgress(raw: string): Progress | null {
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return emptyProgress();
+    return null;
   }
-  if (typeof data !== 'object' || data === null) return emptyProgress();
+  if (typeof data !== 'object' || data === null) return null;
   const d = data as Record<string, unknown>;
   const counts = ['xp', 'answered', 'correct', 'bestCombo', 'dailyStreak', 'bestDailyStreak'] as const;
-  if (d.version !== 1 || !counts.every((k) => isCount(d[k]))) return emptyProgress();
-  if (d.lastPlayedDay !== null && !isDay(d.lastPlayedDay)) return emptyProgress();
+  if (d.version !== 1 || !counts.every((k) => isCount(d[k]))) return null;
+  if (d.lastPlayedDay !== null && !isDay(d.lastPlayedDay)) return null;
 
   const topics: Partial<Record<TopicId, TopicStats>> = {};
   const rawTopics = d.topics;
@@ -192,6 +192,10 @@ export function parseProgress(raw: string | null): Progress {
     lastPlayedDay: d.lastPlayedDay,
     topics,
   };
+}
+
+export function parseProgress(raw: string | null): Progress {
+  return (raw === null ? null : decodeProgress(raw)) ?? emptyProgress();
 }
 
 export function loadProgress(storage: Pick<Storage, 'getItem'>): Progress {
