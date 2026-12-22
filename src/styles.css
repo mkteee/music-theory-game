@@ -510,6 +510,10 @@ textarea {
   }
 }
 
+.piano-scroll + .choices {
+  margin-top: 1rem;
+}
+
 .sounds + .piano-scroll {
   margin-bottom: 1rem;
 }

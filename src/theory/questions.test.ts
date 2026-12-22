@@ -1,7 +1,7 @@
 import { Chord, Key, Scale } from 'tonal';
 import { describe, expect, it } from 'vitest';
 import { chromaOf, chromaSet, pretty } from './notes';
-import { checkAnswer, generateQuestion, TOPICS, type Question } from './questions';
+import { checkAnswer, generateQuestion, TOPICS, type Question, type Scope } from './questions';
 import { seededRng } from './random';
 
 describe('generateQuestion', () => {
@@ -15,7 +15,7 @@ describe('generateQuestion', () => {
         expect(q.explanation).not.toBe('');
         if (q.answer.kind === 'choice') {
           const { options, whyNot } = q.answer;
-          expect(options).toHaveLength(['chords-by-ear', 'advanced-chords'].includes(topic.id) ? 2 : 4);
+          expect(options).toHaveLength(topic.id === 'inversions' ? 3 : ['chords-by-ear', 'advanced-chords'].includes(topic.id) ? 2 : 4);
           expect(new Set(options).size).toBe(options.length);
           expect(q.listen?.options.map((o) => o.label) ?? options).toEqual(options);
           if (q.listen) expect(Object.keys(whyNot).sort()).toEqual(options.filter((o) => o !== (q.answer.kind === 'choice' && q.answer.correct)).sort());
@@ -259,5 +259,52 @@ describe('advanced chords', () => {
     expect(itemsWith({})).toEqual(['Sus2', 'Sus4']);
     expect(itemsWith({ Sus2: 5, Sus4: 5 })).toEqual(['Diminished', 'Sus2', 'Sus4']);
     expect(itemsWith({ Sus2: 5, Sus4: 5, Diminished: 5 })).toEqual(['Diminished', 'Major 7', 'Sus2', 'Sus4']);
+  });
+});
+
+describe('inversions', () => {
+  const sample = (scope: Scope, count = 400) => {
+    const rng = seededRng(17);
+    return Array.from({ length: count }, () => generateQuestion('inversions', rng, scope));
+  };
+  const solid = { 'Root position': 5, '1st inversion': 5, '2nd inversion': 5 };
+
+  it('adds voice leading once all three inversions are solid, or when it is chosen', () => {
+    const items = (scope: Scope) => new Set(sample(scope).map((q) => q.item));
+    expect(items({}).has('Voice leading')).toBe(false);
+    expect(items({ strengths: { ...solid, '1st inversion': 4 } }).has('Voice leading')).toBe(false);
+    expect(items({ strengths: solid }).size).toBe(4);
+    expect(items({ strengths: { 'Root position': 0, 'Voice leading': 0 } }).size).toBe(4);
+    expect([...items({ filter: { format: ['lead'] } })]).toEqual(['Voice leading']);
+  });
+
+  it('needs the right note at the bottom', () => {
+    for (const q of sample({ strengths: solid })) {
+      if (q.answer.kind !== 'notes') continue;
+      const chromas = chromaSet(q.answer.correct);
+      const bass = chromaOf(q.answer.bass ?? '');
+      expect(checkAnswer(q, { kind: 'notes', chromas, bass })).toBe(true);
+      for (const other of chromas) if (other !== bass) expect(checkAnswer(q, { kind: 'notes', chromas, bass: other })).toBe(false);
+    }
+  });
+
+  it('finds the closest voicing', () => {
+    const rng = seededRng(2);
+    let checked = 0;
+    for (let i = 0; i < 2000; i++) {
+      const q = generateQuestion('inversions', rng, { filter: { format: ['lead'], root: ['F'] } });
+      const [from = [], to = []] = q.sound;
+      const movement = (midi: readonly number[]) => midi.reduce((sum, n, voice) => sum + Math.abs(n - (from[voice] ?? 0)), 0);
+      for (const { label, sound } of q.compare ?? []) {
+        if (q.answer.kind === 'choice' && label === q.answer.correct) expect(sound).toEqual(q.sound);
+        else expect(movement(sound[1] ?? [])).toBeGreaterThanOrEqual(movement(to));
+      }
+      for (const key of q.show ?? []) expect(key).toBeLessThan(24);
+      if (q.prompt.startsWith('From F minor (F – A♭ – C) to D♭ major')) {
+        checked++;
+        expect(q.explanation).toContain('F – A♭ – D♭ is closest: F stays, A♭ stays, C moves up 1 to D♭. That\'s 1 semitone in total');
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

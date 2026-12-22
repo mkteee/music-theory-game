@@ -1,6 +1,6 @@
 import { Chord, Note, Scale } from 'tonal';
 import { chromaOf, pretty, prettyList } from './notes';
-import { ascending, chordPhrase, keyOfMidi, midiOfKey, progressionPhrase, scalePhrase, type Phrase } from './phrases';
+import { ascending, chordPhrase, invert, keyOfMidi, midiOfKey, progressionPhrase, scalePhrase, type Phrase } from './phrases';
 import type { TopicId } from './questions';
 
 /** Something to look at on the piano and to listen to. */
@@ -61,6 +61,41 @@ function progression(label: string, symbols: string): Example {
     // The bass note lies below the visible piano, so only the chord itself can light up.
     const keys = keysOf((sound[0] ?? []).slice(1));
     return { name: pretty(symbol), caption: prettyList(notes), keys, root: chromaOf(notes[0] ?? ''), sound };
+  });
+  return {
+    label,
+    caption: chords.map((c) => c.name).join(' – '),
+    keys: [...new Set(chords.flatMap((c) => c.keys))],
+    sound: chords.flatMap((c) => c.sound),
+    chords,
+  };
+}
+
+/** One inversion of a chord. */
+function inversion(symbol: string, index: number, label: string): Example {
+  const { notes } = Chord.get(symbol);
+  const inverted = invert(notes, index);
+  const keys = keysOf(ascending(inverted));
+  const rootAt = (notes.length - index) % notes.length;
+  // The first key gets the root mark.
+  return { label, caption: prettyList(inverted), keys: [...keys.slice(rootAt), ...keys.slice(0, rootAt)], sound: chordPhrase(inverted) };
+}
+
+/** Chords in fixed voicings, e.g. "Fm:F4,Ab4,C5 Db:F4,Ab4,Db5". */
+function voicings(label: string, chordsText: string): Example {
+  const chords = chordsText.split(' ').map((text) => {
+    const [symbol = '', list = ''] = text.split(':');
+    const names = list.split(',');
+    const midi = names.map((n) => Note.midi(n) ?? midiOfKey(0));
+    const keys = keysOf(midi);
+    const rootChroma = chromaOf(Chord.get(symbol).tonic ?? '');
+    return {
+      name: pretty(symbol),
+      caption: prettyList(names.map((n) => n.replace(/\d/, ''))),
+      keys,
+      root: keys.find((k) => k % 12 === rootChroma) ?? 0,
+      sound: [midi, midi],
+    };
   });
   return {
     label,
@@ -221,6 +256,28 @@ export const LESSONS: Readonly<Record<TopicId, readonly LessonStep[]>> = {
       title: 'Minor 9: wider',
       text: 'Add the 9th as well, and the chord gets wide and a bit dreamy. The quiz starts with minor and major. Minor 7 joins once you know those two well, and minor 9 after that.',
       examples: [chord('Am7', 'A minor 7'), chord('Am9', 'A minor 9')],
+    },
+  ],
+  inversions: [
+    {
+      title: 'Same notes, another bass',
+      text: 'You can put any note of a chord at the bottom, and it stays the same chord. With the root at the bottom it is in root position, with the 3rd in 1st inversion, and with the 5th in 2nd inversion. Only the lowest note decides.',
+      examples: [inversion('Fm', 0, 'Root position'), inversion('Fm', 1, '1st inversion'), inversion('Fm', 2, '2nd inversion')],
+    },
+    {
+      title: 'How they sound',
+      text: 'Root position stands firm. The 1st inversion is lighter and leans forward. The 2nd floats, as if it wants to move on. Listen for the wide gap, a 4th: it sits at the top in the 1st inversion and at the bottom in the 2nd.',
+      examples: [inversion('C', 0, 'C root position'), inversion('C', 1, 'C 1st inversion'), inversion('C', 2, 'C 2nd inversion')],
+    },
+    {
+      title: 'Voice leading: small steps',
+      text: 'With inversions you can go from chord to chord without jumping. From F minor to D♭ major, F and A♭ can stay where they are and only C moves up to D♭. That is voice leading, and it makes pads and stabs sound smooth.',
+      examples: [voicings('Jumping', 'Fm:F4,Ab4,C5 Db:Db4,F4,Ab4'), voicings('Smooth', 'Fm:F4,Ab4,C5 Db:F4,Ab4,Db5')],
+    },
+    {
+      title: 'A whole loop',
+      text: 'This is i – VI – III – VII in F minor. Watch how little the keys move in the smooth version. The quiz starts with inversions, and voice leading joins once you know all three well.',
+      examples: [voicings('All root positions', 'Fm:F4,Ab4,C5 Db:Db4,F4,Ab4 Ab:Ab4,C5,Eb5 Eb:Eb4,G4,Bb4'), voicings('Smooth loop', 'Fm:F4,Ab4,C5 Db:F4,Ab4,Db5 Ab:Eb4,Ab4,C5 Eb:Eb4,G4,Bb4')],
     },
   ],
   'advanced-chords': [

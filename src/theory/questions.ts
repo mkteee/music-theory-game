@@ -1,7 +1,8 @@
 import { Chord, Key, Note, Scale } from 'tonal';
 import { allowed, pickFormat, rootId, type QuestionFilter } from './filter';
 import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, role, sameChromas } from './notes';
-import { chordPhrase, midiOfKey, progressionPhrase, scalePhrase, transpose, type Phrase } from './phrases';
+import { ascending, chordPhrase, invert, keyOfMidi, midiOfKey, progressionPhrase, scalePhrase, transpose, type Phrase } from './phrases';
+import { voicingsFrom } from './voiceLeading';
 import { MAX_STRENGTH, type Strengths } from './strength';
 import { pick, shuffle, type Rng } from './random';
 
@@ -16,7 +17,8 @@ export type TopicId =
   | 'ear-training'
   | 'progressions'
   | 'chords-by-ear'
-  | 'advanced-chords';
+  | 'advanced-chords'
+  | 'inversions';
 
 export interface Topic {
   id: TopicId;
@@ -89,6 +91,12 @@ export const TOPICS: readonly Topic[] = [
     unlockLevel: 5,
   },
   {
+    id: 'inversions',
+    title: 'Inversions',
+    description: 'The same chord with another note at the bottom, and later smooth voice leading.',
+    unlockLevel: 5,
+  },
+  {
     id: 'relative-keys',
     title: 'Relative keys',
     description: 'Major and minor keys that share the same notes.',
@@ -118,6 +126,8 @@ export type QuestionAnswer =
       root: string;
       name: string;
       family: 'scale' | 'chord' | 'interval';
+      /** Set if it matters which note is the lowest. */
+      bass?: string;
     };
 
 export interface Question {
@@ -130,6 +140,10 @@ export interface Question {
   explanation: string;
   /** What the answer sounds like, played after answering. */
   sound: Phrase;
+  /** Piano keys lit up as part of the question. */
+  show?: readonly number[];
+  /** Every option's sound, if the options are worth comparing but the question isn't about hearing. */
+  compare?: { label: string; sound: Phrase }[];
   /** Set for ear training: the sound is the question, so it plays right away. */
   listen?: {
     /** Played as the question, if it should sound different from the answer. */
@@ -139,7 +153,10 @@ export interface Question {
   };
 }
 
-export type UserResponse = { kind: 'choice'; value: string } | { kind: 'notes'; chromas: ReadonlySet<number> };
+export type UserResponse =
+  | { kind: 'choice'; value: string }
+  /** `bass`: pitch class of the lowest key. */
+  | { kind: 'notes'; chromas: ReadonlySet<number>; bass?: number };
 
 export function checkAnswer(question: Question, response: UserResponse): boolean {
   const { answer } = question;
@@ -148,6 +165,7 @@ export function checkAnswer(question: Question, response: UserResponse): boolean
   }
   if (answer.kind === 'notes' && response.kind === 'notes') {
     // Compare pitch classes, so D# counts for Eb: we test theory, not spelling.
+    if (answer.bass !== undefined && response.bass !== chromaOf(answer.bass)) return false;
     return sameChromas(chromaSet(answer.correct), response.chromas);
   }
   return false;
@@ -907,6 +925,125 @@ function advancedChordQuestion(rng: Rng, scope: Scope): Question {
   };
 }
 
+const INVERSIONS = [
+  { label: 'Root position', degree: 'root', hint: 'stable and grounded, with the root at the bottom' },
+  { label: '1st inversion', degree: '3rd', hint: 'lighter and leaning forward, with a 4th between the two upper notes' },
+  { label: '2nd inversion', degree: '5th', hint: 'open and floating, with a 4th between the two lower notes' },
+] as const;
+const VOICE_LEADING = 'Voice leading';
+
+function inversionQuestion(rng: Rng, { strengths = {}, filter = {} }: Scope): Question {
+  // Voice leading joins once all inversions are solid, and then stays. It has no chord type to choose.
+  const joined = VOICE_LEADING in strengths || INVERSIONS.every((i) => strengths[i.label] === MAX_STRENGTH);
+  const lead = filter.format?.includes('lead') ?? (joined && !filter.type?.length);
+  const format = pickFormat({ piano: 0.35, text: 0.2, ear: 0.3, lead: lead ? 0.35 : 0 }, filter, rng);
+  if (format === 'lead') return voiceLeadingQuestion(rng, filter);
+
+  const type = pick(allowed(TRIAD_TYPES.slice(0, 2), filter.type, (t) => t.name), rng);
+  const root = pickRoot(type.roots, filter, rng);
+  const chord = Chord.get(`${root}${type.symbol}`).notes;
+  const chordName = `${pretty(root)} ${type.name}`;
+  const index = Math.floor(rng() * INVERSIONS.length);
+  const inversion = INVERSIONS[index] ?? INVERSIONS[0];
+  const notes = invert(chord, index);
+  const midi = ascending(notes);
+  const bassOf = (i: number) => pretty(chord[i] ?? '');
+  const base = {
+    topicId: 'inversions' as const,
+    item: inversion.label,
+    explanation: `${chordName} in ${inversion.label.toLowerCase()} is ${prettyList(notes)}: the ${inversion.degree} is at the bottom. It sounds ${inversion.hint}.`,
+    sound: chordPhrase(notes),
+  };
+  if (format === 'piano') {
+    return {
+      ...base,
+      prompt: `Build ${chordName} in ${inversion.label.toLowerCase()}. The lowest key counts.`,
+      answer: { kind: 'notes', correct: notes, root, name: chordName, family: 'chord', bass: notes[0] ?? root },
+    };
+  }
+  const answer: QuestionAnswer = {
+    kind: 'choice',
+    options: INVERSIONS.map((i) => i.label),
+    correct: inversion.label,
+    whyNot: Object.fromEntries(
+      INVERSIONS.flatMap((other, i) =>
+        other === inversion
+          ? []
+          : [[other.label, `${other.label} has the ${other.degree} (${bassOf(i)}) at the bottom. Here it is the ${inversion.degree} (${bassOf(index)}).`]],
+      ),
+    ),
+  };
+  if (format === 'text') {
+    return { ...base, prompt: `Which inversion of ${chordName} is ${prettyList(notes)}?`, answer, show: midi.map(keyOfMidi) };
+  }
+  return {
+    ...base,
+    prompt: 'Which inversion do you hear?',
+    answer,
+    listen: { prompt: [midi, midi], options: INVERSIONS.map((other, i) => ({ label: other.label, sound: chordPhrase(invert(chord, i)) })) },
+  };
+}
+
+/** How each voice gets from one voicing to the next, e.g. "F stays, C moves up 1 to D♭". */
+function describeMoves(from: { notes: readonly string[]; midi: readonly number[] }, to: { notes: readonly string[]; midi: readonly number[] }): string {
+  return from.notes
+    .map((note, i) => {
+      const distance = (to.midi[i] ?? 0) - (from.midi[i] ?? 0);
+      if (distance === 0) return `${pretty(note)} stays`;
+      return `${pretty(note)} moves ${distance > 0 ? 'up' : 'down'} ${Math.abs(distance)} to ${pretty(to.notes[i] ?? '')}`;
+    })
+    .join(', ');
+}
+
+/** From one chord of a techno loop to the next, with as little movement as possible. */
+function voiceLeadingQuestion(rng: Rng, filter: QuestionFilter): Question {
+  for (;;) {
+    const keyRoot = pickRoot(MINOR_ROOTS, filter, rng);
+    const { keyName, triads } = triadsOf(keyRoot, 'minor');
+    const loop = pick(PROGRESSIONS, rng);
+    const at = Math.floor(rng() * (loop.length - 1));
+    const [first, second] = [parseTriad(triads[loop[at] ?? 0] ?? ''), parseTriad(triads[loop[at + 1] ?? 0] ?? '')];
+    const chordNotes = ({ root, type }: typeof first) => Chord.get(`${root}${type.symbol}`).notes;
+    const nameOf = ({ root, type }: typeof first) => `${pretty(root)} ${type.name}`;
+
+    const fromNotes = invert(chordNotes(first), Math.floor(rng() * 3));
+    const from = { notes: fromNotes, midi: ascending(fromNotes) };
+    const voicings = voicingsFrom(from.midi, chordNotes(second));
+    const [best, runnerUp] = voicings;
+    // Only clear cases that fit on the piano.
+    if (!best || best.distance === runnerUp?.distance || (best.midi[0] ?? 0) < midiOfKey(0)) continue;
+
+    const base = {
+      topicId: 'inversions' as const,
+      item: VOICE_LEADING,
+      explanation: `${prettyList(best.notes)} is closest: ${describeMoves(from, best)}. That's ${inSemitones(best.distance)} in total, in a loop in ${keyName}.`,
+      sound: [from.midi, best.midi],
+      show: from.midi.map(keyOfMidi),
+      compare: shuffle(voicings, rng).map((v) => ({ label: prettyList(v.notes), sound: [from.midi, v.midi] })),
+    };
+    const task = `From ${nameOf(first)} (${prettyList(from.notes)}) to ${nameOf(second)}`;
+    if (rng() < 0.5) {
+      return {
+        ...base,
+        prompt: `${task}: build it so that the notes move as little as possible. The lowest key counts.`,
+        answer: { kind: 'notes', correct: best.notes, root: second.root, name: nameOf(second), family: 'chord', bass: best.notes[0] ?? '' },
+      };
+    }
+    return {
+      ...base,
+      prompt: `${task}: which voicing moves the least?`,
+      answer: {
+        kind: 'choice',
+        options: base.compare.map((o) => o.label),
+        correct: prettyList(best.notes),
+        whyNot: Object.fromEntries(
+          voicings.slice(1).map((v) => [prettyList(v.notes), `Here ${describeMoves(from, v)}. That's ${v.distance} semitones in total, the closest needs only ${best.distance}.`]),
+        ),
+      },
+    };
+  }
+}
+
 const GENERATORS: Record<TopicId, (rng: Rng, scope: Scope) => Question> = {
   'major-scales': majorScaleQuestion,
   'minor-scales': minorScaleQuestion,
@@ -919,6 +1056,7 @@ const GENERATORS: Record<TopicId, (rng: Rng, scope: Scope) => Question> = {
   progressions: progressionQuestion,
   'chords-by-ear': chordByEarQuestion,
   'advanced-chords': advancedChordQuestion,
+  inversions: inversionQuestion,
 };
 
 export function generateQuestion(topicId: TopicId, rng: Rng = Math.random, scope: Scope = {}): Question {

@@ -71,9 +71,14 @@ function intervalFeedback(
 function notesFeedback(
   answer: Extract<Question['answer'], { kind: 'notes' }>,
   selected: ReadonlySet<number>,
+  lowest?: number,
 ): string[] {
-  const { root, name, correct, family } = answer;
-  if (sameChromas(chromaSet(correct), selected)) return [];
+  const { root, name, correct, family, bass } = answer;
+  if (sameChromas(chromaSet(correct), selected)) {
+    if (bass === undefined || lowest === undefined || lowest === chromaOf(bass)) return [];
+    const played = correct.find((n) => chromaOf(n) === lowest) ?? '';
+    return [`The notes are right, but your lowest one is ${pretty(played)}. Here it should be ${pretty(bass)}.`];
+  }
   if (family === 'interval') return intervalFeedback(answer, selected);
   const lines: string[] = [];
 
@@ -118,7 +123,7 @@ export function mistakeFeedback(question: Question, response: UserResponse): str
     return [why ?? `${response.value} is not it.`, `The answer is ${answer.correct}.`];
   }
   if (answer.kind === 'notes' && response.kind === 'notes') {
-    return notesFeedback(answer, response.chromas);
+    return notesFeedback(answer, response.chromas, response.bass);
   }
   return [];
 }

@@ -88,6 +88,20 @@ export const FILTER_GROUPS: Partial<Record<TopicId, readonly FilterGroup[]>> = {
     { id: 'octave', label: 'Octave', options: EAR_OCTAVES.map(({ id, label }) => ({ id, label })) },
   ],
   'chords-by-ear': [{ id: 'type', label: 'Chord type', options: EAR_CHORDS.map((c) => ({ id: c.label, label: c.label })) }],
+  inversions: [
+    {
+      id: 'format',
+      label: 'Question type',
+      options: [
+        { id: 'piano', label: 'Build' },
+        { id: 'text', label: 'Read' },
+        { id: 'ear', label: 'By ear' },
+        { id: 'lead', label: 'Voice leading' },
+      ],
+    },
+    { id: 'type', label: 'Chord type', options: TRIAD_TYPES.slice(0, 2).map((t) => ({ id: t.name, label: capitalised(t.name) })) },
+    { ...ROOT, label: 'Root, or key for voice leading' },
+  ],
   'advanced-chords': [
     {
       id: 'format',

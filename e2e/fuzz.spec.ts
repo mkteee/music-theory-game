@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startTopic } from './app';
 import { forgetNotes, notesOfQuestion, recordNotes } from './audio';
-import { solve } from './solver';
+import { octaveFor, solve } from './solver';
 
 // Randomised play-through: random topics, random right/wrong answers, and every way of
 // answering and continuing (mouse, touch, number keys, Enter). Seeded, so a failure replays.
 const KEY_LABELS = ['C', 'C♯ D♭', 'D', 'D♯ E♭', 'E', 'F', 'F♯ G♭', 'G', 'G♯ A♭', 'A', 'A♯ B♭', 'B'];
-const TOPICS = ['Minor scales', 'Major scales', 'Intervals', 'Chord tones', 'Relative keys', 'Chords in a key', 'Techno modes', 'Ear training', 'Techno progressions', 'Chords by ear', 'Advanced chords'];
+const TOPICS = ['Minor scales', 'Major scales', 'Intervals', 'Chord tones', 'Relative keys', 'Chords in a key', 'Techno modes', 'Ear training', 'Techno progressions', 'Chords by ear', 'Advanced chords', 'Inversions'];
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -68,8 +68,8 @@ for (const seed of [1, 2, 3]) {
         } else {
           const notes = answerRight ? answer.chromas : answer.chromas.slice(1);
           for (const c of notes) {
-            // Use either octave: checking is by pitch class.
-            const octave = random() < 0.5 ? 1 : 2;
+            // Use either octave: checking is by pitch class, unless the lowest note matters.
+            const octave = answer.bass !== undefined ? octaveFor(c, answer.bass) : random() < 0.5 ? 1 : 2;
             await press(quiz.getByRole('button', { name: `${KEY_LABELS[c] ?? ''}, octave ${octave}`, exact: true }), touch);
           }
           if (!isMobile && random() < 0.5) await page.keyboard.press('Enter');

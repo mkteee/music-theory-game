@@ -42,3 +42,6 @@ export function progressionPhrase(chords: readonly (readonly string[])[]): Phras
 
 export const transpose = (phrase: Phrase, semitones: number): Phrase =>
   phrase.map((step) => step.map((midi) => midi + semitones));
+
+/** The notes with another one at the bottom: 0 = root position, 1 = 1st inversion … */
+export const invert = (notes: readonly string[], inversion: number): string[] => [...notes.slice(inversion), ...notes.slice(0, inversion)];

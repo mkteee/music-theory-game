@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startTopic } from './app';
 import { forgetNotes, heardNotes, notesOfQuestion, recordNotes } from './audio';
-import { solve } from './solver';
+import { octaveFor, solve } from './solver';
 
 const STORAGE_KEY = 'technotheory.progress.v1';
 const ROUND = 10;
@@ -18,6 +18,7 @@ const TOPICS = [
   'Techno progressions',
   'Chords by ear',
   'Advanced chords',
+  'Inversions',
 ] as const;
 
 // Piano key labels per pitch class, as rendered by the app.
@@ -71,7 +72,7 @@ async function answerCorrectly(page: Page) {
     await choices.nth(options.indexOf(answer.value)).click();
   } else {
     for (const c of answer.chromas) {
-      await quiz(page).getByRole('button', { name: `${KEY_LABELS[c] ?? ''}, octave 1`, exact: true }).click();
+      await quiz(page).getByRole('button', { name: `${KEY_LABELS[c] ?? ''}, octave ${octaveFor(c, answer.bass)}`, exact: true }).click();
     }
     await quiz(page).getByRole('button', { name: /^Check/ }).click();
   }

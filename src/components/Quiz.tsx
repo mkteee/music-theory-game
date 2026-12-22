@@ -11,6 +11,7 @@ import { checkAnswer, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
 import { Lesson } from './Lesson';
 import { NotePicker } from './NotePicker';
+import { Piano } from './Piano';
 
 const ROUND_LENGTH = REVIEW_LENGTH;
 
@@ -21,6 +22,12 @@ interface Props {
   onAgain: () => void;
   onExit: () => void;
 }
+
+const notesResponse = (selected: ReadonlySet<number>): UserResponse => ({
+  kind: 'notes',
+  chromas: chromasOfKeys(selected),
+  bass: Math.min(...selected) % 12,
+});
 
 interface Feedback {
   correct: boolean;
@@ -100,7 +107,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
       if (e.key === 'Enter') {
         e.preventDefault();
         if (feedback) next();
-        else if (question.answer.kind === 'notes' && selected.size > 0) submit({ kind: 'notes', chromas: chromasOfKeys(selected) });
+        else if (question.answer.kind === 'notes' && selected.size > 0) submit(notesResponse(selected));
         return;
       }
       if (!feedback && question.answer.kind === 'choice') {
@@ -174,12 +181,31 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
       )}
 
       {answer.kind === 'choice' ? (
-        <ChoiceList options={answer.options} picked={picked} correct={feedback ? answer.correct : undefined} onPick={pick} />
+        <>
+          {question.show && (
+            <Piano
+              label="Piano, two octaves: tap to play"
+              focusKeys={question.show}
+              keyClass={({ index }) => (question.show?.includes(index) ? 'lit' : '')}
+              onPress={(key) => { play([[midiOfKey(key)]]); }}
+            />
+          )}
+          <ChoiceList options={answer.options} picked={picked} correct={feedback ? answer.correct : undefined} onPick={pick} />
+        </>
       ) : (
         <>
           <NotePicker
             selected={selected}
-            solution={feedback ? { chromas: chromaSet(answer.correct), root: chromaOf(answer.root) } : undefined}
+            shown={question.show}
+            solution={
+              feedback
+                ? {
+                    chromas: chromaSet(answer.correct),
+                    root: chromaOf(answer.root),
+                    bass: answer.bass === undefined ? undefined : chromaOf(answer.bass),
+                  }
+                : undefined
+            }
             onToggle={(key) => {
               play([[midiOfKey(key)]]);
               setSelected((prev) => {
@@ -196,7 +222,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
                 type="button"
                 className="primary"
                 disabled={selected.size === 0}
-                onClick={() => { submit({ kind: 'notes', chromas: chromasOfKeys(selected) }); }}
+                onClick={() => { submit(notesResponse(selected)); }}
               >
                 Check <kbd>Enter</kbd>
               </button>
@@ -224,7 +250,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
           </p>
           {!muted && (
             <div className="row sounds">
-              {(question.listen?.options ?? [{ label: 'it again', sound: question.sound }]).map(({ label, sound }) => (
+              {(question.listen?.options ?? question.compare ?? [{ label: 'it again', sound: question.sound }]).map(({ label, sound }) => (
                 <button type="button" key={label} onClick={() => { play(sound, question.listen !== undefined); }}>
                   Hear {label}
                 </button>

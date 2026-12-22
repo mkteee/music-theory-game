@@ -39,7 +39,7 @@ describe('lessons', () => {
         for (const step of [sound[2 * i], sound[2 * i + 1]]) expect(sorted(visible(step ?? []))).toEqual(sorted(chord.keys));
         const symbol = chord.name.replace('♯', '#').replace('♭', 'b');
         expect(sorted(chord.keys.map((k) => k % 12)), symbol).toEqual(sorted(Chord.get(symbol).notes.map(chromaOf)));
-        expect(chord.root).toBe(chromaOf(Chord.get(symbol).tonic ?? ''));
+        expect(chord.root % 12).toBe(chromaOf(Chord.get(symbol).tonic ?? ''));
         expect(chord.keys).toContain(chord.root);
       });
     }

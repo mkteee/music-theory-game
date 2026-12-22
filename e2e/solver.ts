@@ -3,7 +3,10 @@
 // generators, so it also checks that the app asks correct questions.
 import { Chord, Key, Note, Scale } from 'tonal';
 
-export type Answer = { kind: 'choice'; value: string } | { kind: 'notes'; chromas: number[] };
+export type Answer = { kind: 'choice'; value: string } | { kind: 'notes'; chromas: number[]; bass?: number };
+
+/** The octave to press a note in, so that the bass note ends up lowest. */
+export const octaveFor = (chroma: number, bass?: number) => (bass !== undefined && chroma < bass ? 2 : 1);
 
 const ascii = (s: string) => s.replace(/♯/g, '#').replace(/♭/g, 'b');
 const pretty = (s: string) => s.replace(/^([A-G])#/, '$1♯').replace(/^([A-G])b/, '$1♭');
@@ -80,6 +83,40 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
   if ((m = /^Build a (.+): select (\S+) and the note above it\.$/.exec(prompt))) {
     const root = ascii(m[2] ?? '');
     return { kind: 'notes', chromas: chromas([root, Note.transpose(root, INTERVALS[m[1] ?? ''] ?? '')]) };
+  }
+  const INVERSIONS = ['Root position', '1st inversion', '2nd inversion'];
+  if ((m = /^Build (\S+) (major|minor) in (.+)\. The lowest key counts\.$/.exec(prompt))) {
+    const notes = Chord.get(ascii(m[1] ?? '') + (TRIAD_SYMBOLS[m[2] ?? ''] ?? '')).notes;
+    const index = INVERSIONS.findIndex((i) => i.toLowerCase() === m?.[3]);
+    return { kind: 'notes', chromas: chromas(notes), bass: chroma(notes[index] ?? '') };
+  }
+  if ((m = /^Which inversion of (\S+) (major|minor) is (\S+) – /.exec(prompt))) {
+    const notes = Chord.get(ascii(m[1] ?? '') + (TRIAD_SYMBOLS[m[2] ?? ''] ?? '')).notes;
+    return choice(INVERSIONS[notes.indexOf(ascii(m[3] ?? ''))] ?? '');
+  }
+  if (prompt === 'Which inversion do you hear?') {
+    const shape = heard.slice(0, 3).map((n) => n - (heard[0] ?? 0)).join(' ');
+    const shapes = [['0 3 7', '0 4 7'], ['0 4 9', '0 3 8'], ['0 5 8', '0 5 9']];
+    return choice(INVERSIONS[shapes.findIndex((s) => s.includes(shape))] ?? shape);
+  }
+  if ((m = /^From \S+ \w+ \((.+)\) to (\S+) (major|minor): (build|which)/.exec(prompt))) {
+    // Try every stack of the three notes and keep the one with the least movement.
+    const stack = (notes: string[], from: number) => {
+      const midi: number[] = [];
+      for (const n of notes) {
+        let next = from;
+        while (next % 12 !== chroma(n) || next <= (midi.at(-1) ?? -1)) next++;
+        midi.push(next);
+      }
+      return midi;
+    };
+    const start = stack((m[1] ?? '').split(' – '), 60);
+    const [a = '', b = '', c = ''] = Chord.get(ascii(m[2] ?? '') + (TRIAD_SYMBOLS[m[3] ?? ''] ?? '')).notes;
+    const ranked = [[a, b, c], [b, c, a], [c, a, b]]
+      .flatMap((notes) => [48, 54, 60, 66].map((from) => ({ notes, moved: stack(notes, from).reduce((sum, n, i) => sum + Math.abs(n - (start[i] ?? 0)), 0) })))
+      .sort((x, y) => x.moved - y.moved);
+    const best = ranked[0]?.notes ?? [];
+    return m[4] === 'which' ? choice(best.map(pretty).join(' – ')) : { kind: 'notes', chromas: chromas(best), bass: chroma(best[0] ?? '') };
   }
   if (prompt === 'Which chord do you hear?') {
     // The chord is struck twice.
