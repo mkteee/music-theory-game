@@ -30,6 +30,15 @@ export function chordPhrase(notes: readonly string[]): Phrase {
   return [...line.map((n) => [n]), line];
 }
 
+/** Techno-style stabs: each chord twice, as a bass note with the chord close together above it. */
+export function progressionPhrase(chords: readonly (readonly string[])[]): Phrase {
+  return chords.flatMap((notes) => {
+    const upper = notes.map((n) => midiOfKey(chromaOf(n))).sort((a, b) => a - b);
+    const stab = [midiOfKey(chromaOf(notes[0] ?? '')) - 12, ...upper];
+    return [stab, stab];
+  });
+}
+
 export const transpose = (phrase: Phrase, semitones: number): Phrase => phrase.map((step) => step.map((n) => n + semitones));
 
 export function notePhrase(...notes: string[]): Phrase {

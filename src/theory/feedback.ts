@@ -19,6 +19,8 @@ const CHORD_TYPES = [
   { symbol: 'm', name: 'minor' },
   { symbol: 'dim', name: 'diminished' },
   { symbol: 'aug', name: 'augmented' },
+  { symbol: 'm7', name: 'minor 7' },
+  { symbol: 'm9', name: 'minor 9' },
   { symbol: 'sus2', name: 'sus2' },
   { symbol: 'sus4', name: 'sus4' },
 ];

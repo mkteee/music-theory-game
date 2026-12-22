@@ -25,6 +25,7 @@ const INTERVALS: Record<string, string> = {
   'minor 7th': '7m',
   'major 7th': '7M',
 };
+const NUMERALS = ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'];
 const MODES: Record<string, string> = {
   'natural minor, nothing changed': 'Aeolian',
   'natural minor with a raised 6th': 'Dorian',
@@ -95,6 +96,23 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
   if (prompt === 'Which scale do you hear?') {
     const steps = heard.slice(1).map((n, i) => n - (heard[i] ?? 0)).join('');
     return choice({ '2122122': 'Natural minor', '2122212': 'Dorian', '1222122': 'Phrygian' }[steps] ?? `unknown steps ${steps}`);
+  }
+  if ((m = /^Dub stab: select the notes of \S+ minor \d \((\S+)\)\.$/.exec(prompt))) {
+    return { kind: 'notes', chromas: chromas(Chord.get(ascii(m[1] ?? '')).notes) };
+  }
+  if ((m = /^.+ in (\S+) minor: select the notes of the (\S+) chord\.$/.exec(prompt))) {
+    const triad = keyTriads(m[1] ?? '', 'minor')[NUMERALS.indexOf(m[2] ?? '')] ?? '';
+    return { kind: 'notes', chromas: chromas(Chord.get(triad).notes) };
+  }
+  if ((m = /^Which chords are (.+) in (\S+) minor\?$/.exec(prompt))) {
+    const triads = keyTriads(m[2] ?? '', 'minor');
+    return choice((m[1] ?? '').split(' – ').map((n) => pretty(triads[NUMERALS.indexOf(n)] ?? '')).join(' – '));
+  }
+  if (prompt === 'Which progression do you hear?') {
+    // Follow the bass, the first note of every other stab. It starts on the root of the key.
+    const bass = [0, 8, 16, 24].map((i) => heard[i] ?? 0);
+    const byDistance: Record<number, string> = { 0: 'i', 3: 'III', 5: 'iv', 7: 'v', 8: 'VI', 10: 'VII' };
+    return choice(bass.map((n) => byDistance[(n - (bass[0] ?? 0) + 12) % 12] ?? '?').join(' – '));
   }
   throw new Error(`Solver doesn't know this question: ${prompt}`);
 }

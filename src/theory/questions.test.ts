@@ -28,12 +28,17 @@ describe('generateQuestion', () => {
         }
         // The sound stays in a comfortable range and rises, except for a closing chord.
         const line = q.sound.filter((step) => step.length === 1).flat();
-        expect(line.length).toBeGreaterThanOrEqual(1);
+        const all = q.sound.flat();
+        expect(all.length).toBeGreaterThanOrEqual(1);
         expect(line).toEqual([...line].sort((a, b) => a - b));
-        expect(Math.min(...line)).toBeGreaterThanOrEqual(48);
-        expect(Math.max(...line)).toBeLessThan(96);
+        expect(Math.min(...all)).toBeGreaterThanOrEqual(48);
+        expect(Math.max(...all)).toBeLessThan(96);
         if (q.answer.kind === 'notes') {
-          expect(new Set(q.sound.flat().map((n) => n % 12))).toEqual(chromaSet(q.answer.correct));
+          // A progression plays more than the one chord that was asked for.
+          const heard = new Set(all.map((n) => n % 12));
+          const asked = chromaSet(q.answer.correct);
+          if (q.prompt.includes('–')) expect([...asked].filter((c) => !heard.has(c))).toEqual([]);
+          else expect(heard).toEqual(asked);
         }
         // Prompts must render pretty accidentals, never ASCII "#".
         expect(q.prompt).not.toContain('#');
@@ -162,5 +167,23 @@ describe('ear training', () => {
       });
       break;
     }
+  });
+});
+
+describe('progressions', () => {
+  it('uses all formats, with chords that match the numerals', () => {
+    const rng = seededRng(8);
+    const formats = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const q = generateQuestion('progressions', rng);
+      formats.add(/^(Dub stab|Which chords|Which progression)/.exec(q.prompt)?.[0] ?? 'build');
+      if (q.prompt === 'Which chords are i – VI – VII – i in A minor?' && q.answer.kind === 'choice') {
+        expect(q.answer.correct).toBe('Am – F – G – Am');
+        // Each chord twice, bass note first.
+        expect(q.sound[2]).toEqual([53, 60, 65, 69]);
+        expect(q.sound).toHaveLength(8);
+      }
+    }
+    expect([...formats].sort()).toEqual(['Dub stab', 'Which chords', 'Which progression', 'build']);
   });
 });

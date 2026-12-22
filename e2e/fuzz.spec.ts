@@ -5,7 +5,7 @@ import { solve } from './solver';
 // Randomised play-through: random topics, random right/wrong answers, and every way of
 // answering and continuing (mouse, touch, number keys, Enter). Seeded, so a failure replays.
 const KEY_LABELS = ['C', 'C♯ D♭', 'D', 'D♯ E♭', 'E', 'F', 'F♯ G♭', 'G', 'G♯ A♭', 'A', 'A♯ B♭', 'B'];
-const TOPICS = ['Minor scales', 'Major scales', 'Intervals', 'Chord tones', 'Relative keys', 'Chords in a key', 'Techno modes', 'Ear training'];
+const TOPICS = ['Minor scales', 'Major scales', 'Intervals', 'Chord tones', 'Relative keys', 'Chords in a key', 'Techno modes', 'Ear training', 'Techno progressions'];
 
 function rng(seed: number) {
   let s = seed >>> 0;

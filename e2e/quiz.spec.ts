@@ -14,6 +14,7 @@ const TOPICS = [
   'Chords in a key',
   'Techno modes',
   'Ear training',
+  'Techno progressions',
 ] as const;
 
 // Piano key labels per pitch class, as rendered by the app.

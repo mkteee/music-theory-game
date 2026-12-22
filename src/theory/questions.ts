@@ -1,6 +1,6 @@
 import { Chord, Key, Note, Scale } from 'tonal';
 import { chromaOf, chromaSet, pretty, prettyList, sameChromas } from './notes';
-import { chordPhrase, notePhrase, scalePhrase, transpose, type Phrase } from './phrases';
+import { chordPhrase, notePhrase, progressionPhrase, scalePhrase, transpose, type Phrase } from './phrases';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -11,7 +11,8 @@ export type TopicId =
   | 'triads'
   | 'chords-in-key'
   | 'modes'
-  | 'ear-training';
+  | 'ear-training'
+  | 'progressions';
 
 export interface Topic {
   id: TopicId;
@@ -57,6 +58,12 @@ export const TOPICS: readonly Topic[] = [
     id: 'chords-in-key',
     title: 'Chords in a key',
     description: 'Which chords fit your track’s key, and their roman numerals.',
+    unlockLevel: 4,
+  },
+  {
+    id: 'progressions',
+    title: 'Techno progressions',
+    description: 'Build, name and hear minor chord progressions and dub stabs.',
     unlockLevel: 4,
   },
   {
@@ -630,6 +637,109 @@ function earTrainingQuestion(rng: Rng): Question {
   return rng() < 0.5 ? noteByEarQuestion(rng) : scaleByEarQuestion(rng);
 }
 
+// Typical minor-key loops, as degrees (0 = i). All have four chords, so the length gives nothing away.
+const PROGRESSIONS = [
+  [0, 5, 6, 0],
+  [0, 6, 5, 6],
+  [0, 5, 2, 6],
+  [0, 3, 0, 4],
+  [0, 3, 5, 4],
+  [0, 2, 6, 3],
+] as const;
+type Progression = (typeof PROGRESSIONS)[number];
+
+const STAB_TYPES = [
+  { symbol: 'm7', name: 'minor 7', recipe: 'a minor triad plus the ♭7' },
+  { symbol: 'm9', name: 'minor 9', recipe: 'a minor triad plus the ♭7 and the 9th (the 2nd, an octave up)' },
+] as const;
+
+const numeralsOf = (p: Progression) => p.map((degree) => MINOR_NUMERALS[degree]).join(' – ');
+
+function stabQuestion(rng: Rng): Question {
+  const root = pick(MINOR_ROOTS, rng);
+  const type = pick(STAB_TYPES, rng);
+  const notes = Chord.get(`${root}${type.symbol}`).notes;
+  const name = `${pretty(root)} ${type.name}`;
+  return {
+    topicId: 'progressions',
+    item: name,
+    prompt: `Dub stab: select the notes of ${name} (${pretty(root)}${type.symbol}).`,
+    answer: { kind: 'notes', correct: notes, root, name, family: 'chord' },
+    explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}: ${type.recipe}. Dub techno often plays one such chord as a stab through a long delay.`,
+    sound: progressionPhrase([notes]),
+  };
+}
+
+function progressionQuestion(rng: Rng): Question {
+  const roll = rng();
+  if (roll < 0.2) return stabQuestion(rng);
+
+  const root = pick(MINOR_ROOTS, rng);
+  const keyName = `${pretty(root)} minor`;
+  const triads = Key.minorKey(root).natural.triads;
+  const chordAt = (degree: number) => triads[degree] ?? '';
+  const chordsOf = (p: Progression) => p.map((degree) => pretty(chordAt(degree))).join(' – ');
+  const soundOf = (p: Progression) => progressionPhrase(p.map((degree) => Chord.get(chordAt(degree)).notes));
+
+  const played = pick(PROGRESSIONS, rng);
+  const numerals = numeralsOf(played);
+  const sound = soundOf(played);
+  const summary = `${numerals} in ${keyName}: ${chordsOf(played)}.`;
+
+  if (roll < 0.55) {
+    const degree = pick(played, rng);
+    const chord = chordAt(degree);
+    const notes = Chord.get(chord).notes;
+    const numeral = MINOR_NUMERALS[degree];
+    const quality = chord.endsWith('m') ? 'minor' : 'major';
+    return {
+      topicId: 'progressions',
+      item: keyName,
+      prompt: `${numerals} in ${keyName}: select the notes of the ${numeral} chord.`,
+      answer: { kind: 'notes', correct: notes, root: notes[0] ?? '', name: `${pretty(notes[0] ?? '')} ${quality}`, family: 'chord' },
+      explanation: `${numeral} is built on the ${DEGREE_NAMES[degree]} degree: ${pretty(chord)} = ${prettyList(notes)}. ${summary}`,
+      sound,
+    };
+  }
+
+  const others = shuffle(PROGRESSIONS.filter((p) => p !== played), rng).slice(0, 3);
+  if (roll < 0.75) {
+    return {
+      topicId: 'progressions',
+      item: keyName,
+      prompt: `Which chords are ${numerals} in ${keyName}?`,
+      answer: {
+        kind: 'choice',
+        options: shuffle([played, ...others].map(chordsOf), rng),
+        correct: chordsOf(played),
+        whyNot: Object.fromEntries(others.map((p) => [chordsOf(p), `${chordsOf(p)} is ${numeralsOf(p)}.`])),
+      },
+      explanation: `${summary} Upper-case numerals are major chords, lower-case minor.`,
+      sound,
+    };
+  }
+
+  const options = shuffle([played, ...others], rng);
+  const firstDifference = (p: Progression) => {
+    const i = p.findIndex((degree, at) => degree !== played[at]);
+    return `In ${numeralsOf(p)}, chord ${i + 1} would be ${pretty(chordAt(p[i] ?? 0))}, but you heard ${pretty(chordAt(played[i] ?? 0))}.`;
+  };
+  return {
+    topicId: 'progressions',
+    item: numerals,
+    prompt: 'Which progression do you hear?',
+    answer: {
+      kind: 'choice',
+      options: options.map(numeralsOf),
+      correct: numerals,
+      whyNot: Object.fromEntries(others.map((p) => [numeralsOf(p), firstDifference(p)])),
+    },
+    explanation: `This was ${summary} Follow the bass: it plays the root of each chord.`,
+    sound,
+    listen: { options: options.map((p) => ({ label: numeralsOf(p), sound: soundOf(p) })) },
+  };
+}
+
 const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
   'major-scales': majorScaleQuestion,
   'minor-scales': minorScaleQuestion,
@@ -639,6 +749,7 @@ const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
   'chords-in-key': chordsInKeyQuestion,
   modes: modeQuestion,
   'ear-training': earTrainingQuestion,
+  progressions: progressionQuestion,
 };
 
 export function generateQuestion(topicId: TopicId, rng: Rng = Math.random): Question {
