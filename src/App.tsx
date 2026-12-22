@@ -3,6 +3,7 @@ import { releaseAudio, unlockAudio } from './audio/player';
 import { Customize } from './components/Customize';
 import { FocusCard } from './components/FocusCard';
 import { Header } from './components/Header';
+import { KeyOverview } from './components/KeyOverview';
 import { KeyPicker } from './components/KeyPicker';
 import { Lesson } from './components/Lesson';
 import { ProgressPanel } from './components/ProgressPanel';
@@ -24,6 +25,7 @@ type Screen =
   | { name: 'lesson'; topicId: TopicId }
   | { name: 'customize'; topicId: TopicId }
   | { name: 'keys' }
+  | { name: 'key-overview' }
   | { name: 'quiz'; session: Session; round: number };
 
 export function App() {
@@ -104,6 +106,7 @@ export function App() {
               progress={progress}
               onStart={() => { startSession({ kind: 'focus', keys: progress.focusKeys }); }}
               onChoose={() => { openInner({ name: 'keys' }); }}
+              onOverview={() => { openInner({ name: 'key-overview' }); }}
             />
             <TopicGrid
               progress={progress}
@@ -113,6 +116,10 @@ export function App() {
             />
             <ProgressPanel progress={progress} />
           </>
+        )}
+        {screen.name === 'key-overview' && (
+          // Training one key from here leaves the remembered keys alone.
+          <KeyOverview progress={progress} onStart={(key) => { startSession({ kind: 'focus', keys: [key] }); }} onExit={goHome} />
         )}
         {screen.name === 'keys' && (
           <KeyPicker

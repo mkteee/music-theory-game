@@ -628,3 +628,44 @@ h3 {
 .scope {
   margin: 0.75rem 0 0;
 }
+
+/* Progress per key -------------------------------------------------------- */
+
+.focus {
+  margin-top: 1rem;
+}
+
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 0.5rem;
+}
+
+.key-tile {
+  --level: var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 64px;
+  padding: 0.6rem 0.7rem;
+  text-align: left;
+  border-color: var(--level);
+  background: color-mix(in srgb, var(--level) 18%, var(--surface-2));
+}
+
+.key-tile span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.key-tile.level-weak {
+  --level: var(--bad);
+}
+
+.key-tile.level-growing {
+  --level: #d9b26a;
+}
+
+.key-tile.level-solid {
+  --level: var(--good);
+}

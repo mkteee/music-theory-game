@@ -489,13 +489,24 @@ export const TRIAD_TYPES = [
   { symbol: 'dim', name: 'diminished', roots: DIM_ROOTS, recipe: 'root + minor 3rd (3) + diminished 5th (6)', weight: 1 },
 ] as const;
 
+/** "Gbm" → its root and triad type. */
+function parseTriad(chord: string) {
+  const [, root = '', symbol = ''] = /^([A-G][#b]*)(.*)$/.exec(chord) ?? [];
+  return { root, type: TRIAD_TYPES.find((t) => t.symbol === symbol) ?? TRIAD_TYPES[0] };
+}
+
+/** One item per chord, however a key spells it (G♭ major counts as F♯ major). */
+export function triadItem(chord: string): string {
+  const { root, type } = parseTriad(chord);
+  return `${pretty(spellFromPool(root, type.roots))} ${type.name}`;
+}
+
 function triadOf(root: string, type: (typeof TRIAD_TYPES)[number], context = ''): Question {
   const notes = Chord.get(`${root}${type.symbol}`).notes;
   const name = `${pretty(root)} ${type.name}`;
   return {
     topicId: 'triads',
-    // One item per chord, however the key spells it (G♭ major counts as F♯ major).
-    item: `${pretty(spellFromPool(root, type.roots))} ${type.name}`,
+    item: triadItem(root + type.symbol),
     prompt: `Select the notes of ${name} (${pretty(root)}${type.symbol}).`,
     answer: { kind: 'notes', correct: notes, root, name, family: 'chord' },
     explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}. A ${type.name} triad is ${type.recipe}.${context}`,
@@ -507,8 +518,7 @@ function triadQuestion(rng: Rng, { filter = {}, inKey }: Scope): Question {
   if (inKey) {
     const { keyName, triads, numerals } = triadsOf(inKey.root, inKey.mode);
     const degree = Math.floor(rng() * triads.length);
-    const [, root = '', symbol = ''] = /^([A-G][#b]*)(.*)$/.exec(triads[degree] ?? '') ?? [];
-    const type = TRIAD_TYPES.find((t) => t.symbol === symbol) ?? TRIAD_TYPES[0];
+    const { root, type } = parseTriad(triads[degree] ?? '');
     return triadOf(root, type, ` In ${keyName}, it is the ${numerals[degree] ?? ''} chord.`);
   }
   const weighted = allowed(TRIAD_TYPES, filter.type, (t) => t.name).flatMap((t) => Array<typeof t>(t.weight).fill(t));

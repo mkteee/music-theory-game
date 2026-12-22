@@ -6,10 +6,11 @@ interface Props {
   progress: Progress;
   onStart: () => void;
   onChoose: () => void;
+  onOverview: () => void;
 }
 
 /** Entry above the topics: one round across topics, in the keys you produce in. */
-export function FocusCard({ progress, onStart, onChoose }: Props) {
+export function FocusCard({ progress, onStart, onChoose, onOverview }: Props) {
   const locked = levelForXp(progress.xp) < FOCUS_UNLOCK_LEVEL;
   const chosen = progress.focusKeys.length > 0;
   return (
@@ -27,6 +28,9 @@ export function FocusCard({ progress, onStart, onChoose }: Props) {
             Choose keys
           </button>
         )}
+        <button type="button" onClick={onOverview}>
+          Progress per key
+        </button>
       </div>
     </section>
   );

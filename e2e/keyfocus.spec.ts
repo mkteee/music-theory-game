@@ -36,3 +36,22 @@ test('key focus is locked on a fresh profile', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('button', { name: /^Key focus/ })).toBeDisabled();
 });
+
+test('the key overview shows weak and solid keys, and a tap trains one', async ({ page }) => {
+  const known = { 'F minor': 5 };
+  await openWith(page, {
+    xp: 600,
+    focusKeys: ['E minor'],
+    items: { 'minor-scales': { ...known, 'C♯ minor': 0 }, triads: known, 'chords-in-key': known, progressions: known },
+  });
+  await page.getByRole('button', { name: 'Progress per key' }).click();
+  const minor = page.getByRole('group', { name: 'Minor', exact: true });
+  await expect(minor.getByRole('button')).toHaveCount(12);
+  await expect(minor.getByRole('button', { name: 'F Solid', exact: true })).toBeVisible();
+  await expect(minor.getByRole('button', { name: 'C♯ Weak', exact: true })).toBeVisible();
+  await expect(minor.getByRole('button', { name: 'G Not trained', exact: true })).toBeVisible();
+  await minor.getByRole('button', { name: /^F / }).click();
+  await expect(page.locator('section.quiz .scope')).toHaveText('F minor');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^Key focus/ })).toContainText('E minor');
+});
