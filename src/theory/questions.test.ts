@@ -74,7 +74,7 @@ describe('checkAnswer', () => {
     topicId: 'minor-scales',
     prompt: 'Select all notes of C minor.',
     answer: { kind: 'notes', correct: ['C', 'D', 'Eb', 'F', 'G', 'Ab', 'Bb'], root: 'C', name: 'C minor', family: 'scale' },
-    explanation: '', sound: [],
+    explanation: '', item: '', sound: [],
   };
 
   it('accepts the exact pitch classes, regardless of spelling', () => {
@@ -95,7 +95,7 @@ describe('checkAnswer', () => {
       topicId: 'relative-keys',
       prompt: '',
       answer: { kind: 'choice', options: ['C major', 'D major', 'E major', 'F major'], correct: 'C major', whyNot: {} },
-      explanation: '', sound: [],
+      explanation: '', item: '', sound: [],
     };
     expect(checkAnswer(q, { kind: 'choice', value: 'C major' })).toBe(true);
     expect(checkAnswer(q, { kind: 'choice', value: 'F major' })).toBe(false);

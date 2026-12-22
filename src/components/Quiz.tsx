@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { play, setMuted } from '../audio/player';
 import { useMuted } from '../audio/useMuted';
 import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
+import { nextQuestion } from '../game/repetition';
 import { mistakeFeedback } from '../theory/feedback';
 import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
 import { midiOfKey } from '../theory/phrases';
-import { checkAnswer, generateQuestion, getTopic, type Question, type TopicId, type UserResponse } from '../theory/questions';
+import { checkAnswer, getTopic, type TopicId, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
 import { NotePicker } from './NotePicker';
 
@@ -27,21 +28,9 @@ interface Feedback {
   mistakes: string[];
 }
 
-const sameSound = (a: Question, b: Question) => JSON.stringify(a.sound) === JSON.stringify(b.sound);
-
-function nextQuestion(topicId: TopicId, previous?: Question): Question {
-  // Avoid asking the exact same thing twice in a row.
-  for (let i = 0; i < 5; i++) {
-    const q = generateQuestion(topicId);
-    // Ear training repeats its prompts; there the sound is the question.
-    if (q.prompt !== previous?.prompt || (q.listen && !sameSound(q, previous))) return q;
-  }
-  return generateQuestion(topicId);
-}
-
 export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) {
   const topic = getTopic(topicId);
-  const [question, setQuestion] = useState(() => nextQuestion(topicId));
+  const [question, setQuestion] = useState(() => nextQuestion(topicId, progress.items[topicId]));
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
@@ -61,7 +50,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
       const correct = checkAnswer(question, response);
       play(question.sound);
       const newCombo = correct ? combo + 1 : 0;
-      const result = applyAnswer(progress, { topicId, correct, combo: newCombo, today: localDay(new Date()) });
+      const result = applyAnswer(progress, { topicId, item: question.item, correct, combo: newCombo, today: localDay(new Date()) });
       onProgress(result.progress);
       setCombo(newCombo);
       setFeedback({
@@ -85,11 +74,11 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
       return;
     }
     setIndex(index + 1);
-    setQuestion(nextQuestion(topicId, question));
+    setQuestion(nextQuestion(topicId, progress.items[topicId], question));
     setSelected(new Set());
     setPicked(null);
     setFeedback(null);
-  }, [index, topicId, question]);
+  }, [index, topicId, question, progress]);
 
   const pick = useCallback(
     (option: string) => {

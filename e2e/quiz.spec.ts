@@ -212,3 +212,38 @@ test('ear training offers to turn the sound on when muted, and to compare the op
   await quiz(page).locator('.choice').first().click();
   await expect(quiz(page).getByRole('button', { name: /^Hear / })).toHaveCount(await quiz(page).locator('.choice').count());
 });
+
+test('a missed question shows up as needing work and comes back', async ({ page }) => {
+  await page.goto('./');
+  const card = page.getByRole('button', { name: /^Minor scales/ });
+  await card.click();
+  const answerWrong = async () => {
+    // One key is never a whole scale; for text questions pick any wrong option.
+    if ((await quiz(page).locator('.piano').count()) > 0) {
+      await quiz(page).getByRole('button', { name: 'C, octave 1', exact: true }).click();
+      await quiz(page).getByRole('button', { name: /^Check/ }).click();
+    } else {
+      const prompt = (await quiz(page).locator('.prompt').textContent()) ?? '';
+      const options = (await quiz(page).locator('.choice').allTextContents()).map((t) => t.replace(/^\d\s*/, '').trim());
+      const right = solve(prompt, options);
+      await quiz(page).locator('.choice').nth(options.findIndex((o) => right.kind === 'choice' && o !== right.value)).click();
+    }
+  };
+  const scaleName = async () => /(\S+ minor)/.exec((await quiz(page).locator('.prompt').textContent()) ?? '')?.[1] ?? '';
+
+  const missed = await scaleName();
+  await answerWrong();
+  await quiz(page).getByRole('button', { name: '← Topics' }).click();
+  await expect(card).toContainText(`Needs work: ${missed}`);
+
+  // Weighted at random, so allow plenty of questions. Missing it by chance is below 1 in 10^5.
+  await card.click();
+  for (let i = 0; i < 60; i++) {
+    if ((await scaleName()) === missed) return;
+    await answerCorrectly(page);
+    await quiz(page).getByRole('button', { name: /^(Next|Finish round)/ }).click();
+    const again = page.getByRole('button', { name: /^Play again/ });
+    if (await again.isVisible()) await again.click();
+  }
+  throw new Error(`${missed} never came back`);
+});

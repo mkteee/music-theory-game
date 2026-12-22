@@ -41,6 +41,10 @@ src/
 
 `theory/` and `game/` are framework-free and covered by unit tests; the UI only wires them together.
 
+## Smart repetition
+
+Every question practises one item, such as D minor. The app stores a strength from 0 to 5 per item, and missed items are asked up to 16 times as often as solid ones (`src/game/repetition.ts`). Topic cards list what still needs work. Item names are stored with the progress, so renaming them loses their strength.
+
 ## Sound
 
 Sounds are synthesised with the Web Audio API (`src/audio/player.ts`), there are no audio files. Every question carries the notes to play as data (`src/theory/phrases.ts`), so tests can check what is heard. On iOS the player asks for the `playback` audio session: it sounds even with the silent switch on, and may pause music from other apps during a quiz. Mute the app to avoid that.

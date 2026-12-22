@@ -34,7 +34,7 @@ describe('applyAnswer', () => {
     let p = emptyProgress();
     let leveled = false;
     for (let combo = 1; combo <= 5; combo++) {
-      const r = applyAnswer(p, { topicId: 'intervals', correct: true, combo, today: '2026-12-21' });
+      const r = applyAnswer(p, { topicId: 'intervals', item: 'D minor', correct: true, combo, today: '2026-12-21' });
       p = r.progress;
       leveled ||= r.leveledUp;
     }
@@ -43,14 +43,14 @@ describe('applyAnswer', () => {
     expect(p.bestCombo).toBe(5);
     expect(leveled).toBe(true);
 
-    p = applyAnswer(p, { topicId: 'intervals', correct: false, combo: 0, today: '2026-12-21' }).progress;
+    p = applyAnswer(p, { topicId: 'intervals', item: 'D minor', correct: false, combo: 0, today: '2026-12-21' }).progress;
     expect(p.topics.intervals).toEqual({ answered: 6, correct: 5 });
     expect(p.answered).toBe(6);
   });
 
   it('counts consecutive days and resets after a gap', () => {
     const answer = (p: ReturnType<typeof emptyProgress>, today: string) =>
-      applyAnswer(p, { topicId: 'triads', correct: true, combo: 1, today }).progress;
+      applyAnswer(p, { topicId: 'triads', item: 'D minor', correct: true, combo: 1, today }).progress;
     let p = answer(emptyProgress(), '2026-12-30');
     p = answer(p, '2026-12-30');
     expect(p.dailyStreak).toBe(1);
@@ -67,7 +67,7 @@ describe('applyAnswer', () => {
 
 describe('parseProgress', () => {
   it('round-trips valid data', () => {
-    const p = applyAnswer(emptyProgress(), { topicId: 'modes', correct: true, combo: 1, today: '2026-12-21' }).progress;
+    const p = applyAnswer(emptyProgress(), { topicId: 'modes', item: 'D minor', correct: true, combo: 1, today: '2026-12-21' }).progress;
     expect(parseProgress(JSON.stringify(p))).toEqual(p);
   });
 
@@ -92,10 +92,35 @@ describe('parseProgress', () => {
   });
 });
 
+describe('item strengths', () => {
+  const answer = (correct: boolean, item: string, p = emptyProgress()) =>
+    applyAnswer(p, { topicId: 'modes', item, correct, combo: 0, today: '2026-12-21' }).progress;
+
+  it('are tracked per topic and item, and survive saving', () => {
+    const p = answer(true, 'D Dorian', answer(false, 'E Phrygian'));
+    expect(p.items).toEqual({ modes: { 'E Phrygian': 0, 'D Dorian': 3 } });
+    expect(parseProgress(JSON.stringify(p))).toEqual(p);
+  });
+
+  it('keeps all progress saved before items existed', () => {
+    const p = answer(true, 'D Dorian');
+    expect(parseProgress(JSON.stringify({ ...p, items: undefined }))).toEqual({ ...p, items: {} });
+  });
+
+  it('drops invalid entries only', () => {
+    const items = { modes: { 'D Dorian': 2, a: 9, b: -1, c: 'x' }, unknown: { a: 1 }, triads: null };
+    expect(parseProgress(JSON.stringify({ ...emptyProgress(), xp: 70, items }))).toEqual({
+      ...emptyProgress(),
+      xp: 70,
+      items: { modes: { 'D Dorian': 2 } },
+    });
+  });
+});
+
 describe('optional topics', () => {
   const scoredIn = (ids: TopicId[]) => {
     let p = emptyProgress();
-    for (const topicId of ids) p = applyAnswer(p, { topicId, correct: true, combo: 1, today: '2026-12-21' }).progress;
+    for (const topicId of ids) p = applyAnswer(p, { topicId, item: 'D minor', correct: true, combo: 1, today: '2026-12-21' }).progress;
     return p;
   };
   const fullRig = (ids: TopicId[]) => badges(scoredIn(ids)).find((b) => b.id === 'full-rig')?.earned;

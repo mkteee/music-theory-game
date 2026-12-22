@@ -303,6 +303,11 @@ textarea {
   white-space: nowrap;
 }
 
+.weak {
+  color: var(--bad);
+  font-size: 0.8rem;
+}
+
 .listen {
   width: 100%;
   min-height: 56px;

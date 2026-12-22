@@ -1,4 +1,5 @@
 import { levelForXp, type Progress } from '../game/progress';
+import { weakSpots } from '../game/repetition';
 import { TOPICS, type TopicId } from '../theory/questions';
 
 interface Props {
@@ -16,6 +17,7 @@ export function TopicGrid({ progress, onStart }: Props) {
           const locked = level < topic.unlockLevel;
           const stats = progress.topics[topic.id];
           const accuracy = stats?.answered ? Math.round((stats.correct / stats.answered) * 100) : null;
+          const weak = weakSpots(progress.items[topic.id]).slice(0, 3);
           return (
             <button
               type="button"
@@ -35,6 +37,7 @@ export function TopicGrid({ progress, onStart }: Props) {
                     ? `${stats.correct}/${stats.answered} correct · ${accuracy ?? 0}%`
                     : 'New'}
               </span>
+              {weak.length > 0 && <span className="weak">Needs work: {weak.join(', ')}</span>}
             </button>
           );
         })}

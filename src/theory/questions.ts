@@ -99,6 +99,8 @@ export type QuestionAnswer =
 
 export interface Question {
   topicId: TopicId;
+  /** What this question practises, e.g. "D minor". Saved with the progress, so keep the names stable. */
+  item: string;
   prompt: string;
   answer: QuestionAnswer;
   /** Shown after answering, right or wrong. */
@@ -223,6 +225,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
   if (rng() < 0.5) {
     return {
       topicId,
+      item: name,
       prompt: `Select all notes of ${name}.`,
       answer: { kind: 'notes', correct: notes, root, name, family: 'scale' },
       explanation,
@@ -242,6 +245,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
   }
   return {
     topicId,
+    item: name,
     prompt: `Which of these is ${name}?`,
     answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot },
     explanation,
@@ -316,6 +320,7 @@ function intervalQuestion(rng: Rng): Question {
       }
       return {
         topicId: 'intervals',
+        item: interval.label,
         prompt: `Which note is a ${interval.label} above ${pretty(root)}?`,
         answer: {
           kind: 'choice',
@@ -329,6 +334,7 @@ function intervalQuestion(rng: Rng): Question {
     }
     return {
       topicId: 'intervals',
+      item: interval.label,
       prompt: `What is the interval from ${pretty(root)} up to ${pretty(target)}?`,
       answer: {
         kind: 'choice',
@@ -372,6 +378,7 @@ function relativeKeyQuestion(rng: Rng): Question {
     );
     return {
       topicId: 'relative-keys',
+      item: minorName,
       prompt: `What is the relative major of ${minorName}?`,
       answer: { kind: 'choice', options, correct: `${pretty(majorRoot)} major`, whyNot },
       explanation: `${pretty(minorRoot)} minor and ${pretty(majorRoot)} major share the same 7 notes. The relative major is a minor 3rd (3 semitones) above the minor root.`,
@@ -397,6 +404,7 @@ function relativeKeyQuestion(rng: Rng): Question {
   );
   return {
     topicId: 'relative-keys',
+    item: majorName,
     prompt: `What is the relative minor of ${majorName}?`,
     answer: { kind: 'choice', options, correct: `${pretty(minorRoot)} minor`, whyNot },
     explanation: `${pretty(majorRoot)} major and ${pretty(minorRoot)} minor share the same 7 notes. The relative minor is a minor 3rd (3 semitones) below the major root, i.e. its 6th degree.`,
@@ -417,6 +425,7 @@ function triadQuestion(rng: Rng): Question {
   const notes = Chord.get(`${root}${type.symbol}`).notes;
   return {
     topicId: 'triads',
+    item: `${pretty(root)} ${type.name}`,
     prompt: `Select the notes of ${pretty(root)} ${type.name} (${pretty(root)}${type.symbol}).`,
     answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} ${type.name}`, family: 'chord' },
     explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}. A ${type.name} triad is ${type.recipe}.`,
@@ -447,6 +456,7 @@ function chordsInKeyQuestion(rng: Rng): Question {
     const correct = pretty(triads[degree] ?? '');
     return {
       topicId: 'chords-in-key',
+      item: keyName,
       prompt: `In ${keyName}, which triad is built on the ${DEGREE_NAMES[degree] ?? ''} degree (${numerals[degree] ?? ''})?`,
       answer: {
         kind: 'choice',
@@ -476,6 +486,7 @@ function chordsInKeyQuestion(rng: Rng): Question {
   const correct = pretty(outsider);
   return {
     topicId: 'chords-in-key',
+    item: keyName,
     prompt: `Which chord is NOT in ${keyName}?`,
     answer: {
       kind: 'choice',
@@ -532,6 +543,7 @@ function modeQuestion(rng: Rng): Question {
   const fact = pick(MODE_FACTS, rng);
   return {
     topicId: 'modes',
+    item: fact.mode,
     prompt: `Which mode is ${fact.clue}?`,
     answer: {
       kind: 'choice',
@@ -573,6 +585,7 @@ function scaleByEarQuestion(rng: Rng): Question {
   }
   return {
     topicId: 'ear-training',
+    item: played.label,
     prompt: 'Which scale do you hear?',
     // Always in the same order, so you can concentrate on listening.
     answer: { kind: 'choice', options: EAR_SCALES.map((s) => s.label), correct: played.label, whyNot },
@@ -599,6 +612,7 @@ function noteByEarQuestion(rng: Rng): Question {
   };
   return {
     topicId: 'ear-training',
+    item: `Note ${note}`,
     prompt: 'Which note do you hear?',
     answer: {
       kind: 'choice',

@@ -1,3 +1,4 @@
+import { MAX_STRENGTH, strengthAfter, type Strengths } from './repetition';
 import { TOPICS, type TopicId } from '../theory/questions';
 
 export const STORAGE_KEY = 'technotheory.progress.v1';
@@ -18,6 +19,8 @@ export interface Progress {
   /** Local calendar day (YYYY-MM-DD) of the last answer. */
   lastPlayedDay: string | null;
   topics: Partial<Record<TopicId, TopicStats>>;
+  /** Per topic, how well each scale, chord … is known (see repetition.ts). */
+  items: Partial<Record<TopicId, Strengths>>;
 }
 
 export function emptyProgress(): Progress {
@@ -31,6 +34,7 @@ export function emptyProgress(): Progress {
     bestDailyStreak: 0,
     lastPlayedDay: null,
     topics: {},
+    items: {},
   };
 }
 
@@ -82,6 +86,7 @@ export function currentDailyStreak(progress: Progress, today: string): number {
 
 export interface AnswerEvent {
   topicId: TopicId;
+  item: string;
   correct: boolean;
   /** Consecutive correct answers including this one (0 if wrong). */
   combo: number;
@@ -97,6 +102,7 @@ export interface AnswerResult {
 export function applyAnswer(progress: Progress, event: AnswerEvent): AnswerResult {
   const xpGained = xpForAnswer(event.correct, event.combo);
   const topic = progress.topics[event.topicId] ?? { answered: 0, correct: 0 };
+  const items = progress.items[event.topicId] ?? {};
 
   let dailyStreak: number;
   if (progress.lastPlayedDay === null) dailyStreak = 1;
@@ -120,6 +126,10 @@ export function applyAnswer(progress: Progress, event: AnswerEvent): AnswerResul
         answered: topic.answered + 1,
         correct: topic.correct + (event.correct ? 1 : 0),
       },
+    },
+    items: {
+      ...progress.items,
+      [event.topicId]: { ...items, [event.item]: strengthAfter(items[event.item], event.correct) },
     },
   };
   return { progress: next, xpGained, leveledUp: levelForXp(next.xp) > levelForXp(progress.xp) };
@@ -181,6 +191,20 @@ export function decodeProgress(raw: string): Progress | null {
     }
   }
 
+  // Added later: progress saved or exported before that simply has no items yet.
+  const items: Partial<Record<TopicId, Strengths>> = {};
+  const rawItems = d.items;
+  if (typeof rawItems === 'object' && rawItems !== null) {
+    for (const { id } of TOPICS) {
+      const strengths: unknown = (rawItems as Record<string, unknown>)[id];
+      if (typeof strengths !== 'object' || strengths === null) continue;
+      const valid = Object.entries(strengths).filter(
+        (entry): entry is [string, number] => entry[0].length <= 40 && isCount(entry[1]) && entry[1] <= MAX_STRENGTH,
+      );
+      if (valid.length > 0) items[id] = Object.fromEntries(valid.slice(0, 200));
+    }
+  }
+
   return {
     version: 1,
     xp: d.xp as number,
@@ -191,6 +215,7 @@ export function decodeProgress(raw: string): Progress | null {
     bestDailyStreak: d.bestDailyStreak as number,
     lastPlayedDay: d.lastPlayedDay,
     topics,
+    items,
   };
 }
 
