@@ -1,4 +1,5 @@
-import { MAX_STRENGTH, strengthAfter, type Strengths } from './repetition';
+import { MAX_STRENGTH, type Strengths } from '../theory/strength';
+import { strengthAfter } from './repetition';
 import { TOPICS, type TopicId } from '../theory/questions';
 
 export const STORAGE_KEY = 'technotheory.progress.v1';

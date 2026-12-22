@@ -1,13 +1,9 @@
 import { generateQuestion, type Question, type TopicId } from '../theory/questions';
 import type { Rng } from '../theory/random';
+import { MAX_STRENGTH, type Strengths } from '../theory/strength';
 
 // Smart repetition: every question practises an "item" (one scale, chord, interval …). Each item
 // has a strength; weak items are asked more often, strong ones less, but never not at all.
-
-export const MAX_STRENGTH = 5;
-
-/** Item name → strength (0 = just missed … MAX_STRENGTH = solid). Items never asked are absent. */
-export type Strengths = Readonly<Record<string, number>>;
 
 export function strengthAfter(strength: number | undefined, correct: boolean): number {
   if (!correct) return 0;
@@ -35,10 +31,10 @@ function repeats(q: Question, previous: Question | undefined): boolean {
 export function nextQuestion(topicId: TopicId, strengths: Strengths = {}, previous?: Question, rng: Rng = Math.random): Question {
   // Draw at random and accept in proportion to the weight, so generators need no knowledge of this.
   for (let i = 0; i < 200; i++) {
-    const q = generateQuestion(topicId, rng);
+    const q = generateQuestion(topicId, rng, strengths);
     if (!repeats(q, previous) && rng() * MAX_WEIGHT < weightOf(strengths[q.item])) return q;
   }
-  return generateQuestion(topicId, rng);
+  return generateQuestion(topicId, rng, strengths);
 }
 
 /** Items that were missed and not yet answered correctly twice since, weakest first. */

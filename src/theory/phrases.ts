@@ -39,3 +39,6 @@ export function progressionPhrase(chords: readonly (readonly string[])[]): Phras
     return [stab, stab];
   });
 }
+
+export const transpose = (phrase: Phrase, semitones: number): Phrase =>
+  phrase.map((step) => step.map((midi) => midi + semitones));

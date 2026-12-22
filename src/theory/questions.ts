@@ -1,6 +1,7 @@
 import { Chord, Key, Note, Scale } from 'tonal';
 import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, role, sameChromas } from './notes';
-import { chordPhrase, midiOfKey, progressionPhrase, scalePhrase, type Phrase } from './phrases';
+import { chordPhrase, midiOfKey, progressionPhrase, scalePhrase, transpose, type Phrase } from './phrases';
+import { MAX_STRENGTH, type Strengths } from './strength';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -12,7 +13,8 @@ export type TopicId =
   | 'chords-in-key'
   | 'modes'
   | 'ear-training'
-  | 'progressions';
+  | 'progressions'
+  | 'chords-by-ear';
 
 export interface Topic {
   id: TopicId;
@@ -67,6 +69,12 @@ export const TOPICS: readonly Topic[] = [
     unlockLevel: 4,
   },
   {
+    id: 'chords-by-ear',
+    title: 'Chords by ear',
+    description: 'Tell minor from major by ear, later also minor 7 and minor 9.',
+    unlockLevel: 4,
+  },
+  {
     id: 'modes',
     title: 'Techno modes',
     description: 'Dorian and Phrygian: darker and deeper flavours of minor.',
@@ -116,6 +124,8 @@ export interface Question {
   sound: Phrase;
   /** Set for ear training: the sound is the question, so it plays right away. */
   listen?: {
+    /** Played as the question, if it should sound different from the answer. */
+    prompt?: Phrase;
     /** Every option's sound, to compare them after answering. */
     options: { label: string; sound: Phrase }[];
   };
@@ -740,7 +750,59 @@ function progressionQuestion(rng: Rng): Question {
   };
 }
 
-const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
+// In the order they are introduced.
+const EAR_CHORDS = [
+  { label: 'Minor', symbol: 'm', recipe: 'root, ♭3 and 5th', hint: 'dark, because of the minor 3rd in the middle' },
+  { label: 'Major', symbol: '', recipe: 'root, 3rd and 5th', hint: 'bright, because of the major 3rd in the middle' },
+  { label: 'Minor 7', symbol: 'm7', recipe: 'root, ♭3, 5th and ♭7', hint: 'still dark, but softer than plain minor' },
+  { label: 'Minor 9', symbol: 'm9', recipe: 'root, ♭3, 5th, ♭7 and 9th', hint: 'the widest and dreamiest one, with the 9th on top' },
+] as const;
+
+/** Minor and major first. Each further chord joins once all before it are solid, and then stays. */
+function chordsHeardSoFar(strengths: Strengths) {
+  let count = 2;
+  while (count < EAR_CHORDS.length) {
+    const introduced = EAR_CHORDS.slice(count).some((c) => c.label in strengths);
+    if (!introduced && !EAR_CHORDS.slice(0, count).every((c) => strengths[c.label] === MAX_STRENGTH)) break;
+    count++;
+  }
+  return EAR_CHORDS.slice(0, count);
+}
+
+function chordByEarQuestion(rng: Rng, strengths: Strengths): Question {
+  const chords = chordsHeardSoFar(strengths);
+  const played = pick(chords, rng);
+  const root = pick(played.symbol === '' ? MAJOR_ROOTS : MINOR_ROOTS, rng);
+  const octave = pick([-12, 0], rng);
+  const notesOf = (symbol: string) => Chord.get(`${root}${symbol}`).notes;
+  // One note at a time, then together: shows what is inside the chord.
+  const soundOf = (symbol: string) => transpose(chordPhrase(notesOf(symbol)), octave);
+  const sound = soundOf(played.symbol);
+  const together = sound.at(-1) ?? [];
+  return {
+    topicId: 'chords-by-ear',
+    item: played.label,
+    prompt: 'Which chord do you hear?',
+    answer: {
+      kind: 'choice',
+      options: chords.map((c) => c.label),
+      correct: played.label,
+      whyNot: Object.fromEntries(
+        chords
+          .filter((c) => c !== played)
+          .map((c) => [c.label, `${c.label} would be ${c.recipe}. You heard ${played.recipe}.`]),
+      ),
+    },
+    explanation: `This was ${pretty(root)} ${played.label.toLowerCase()}: ${prettyList(notesOf(played.symbol))}. Listen for this: ${played.hint}.`,
+    sound,
+    listen: {
+      prompt: [together, together],
+      options: chords.map((c) => ({ label: c.label, sound: soundOf(c.symbol) })),
+    },
+  };
+}
+
+const GENERATORS: Record<TopicId, (rng: Rng, strengths: Strengths) => Question> = {
   'major-scales': majorScaleQuestion,
   'minor-scales': minorScaleQuestion,
   intervals: intervalQuestion,
@@ -750,8 +812,10 @@ const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
   modes: modeQuestion,
   'ear-training': noteByEarQuestion,
   progressions: progressionQuestion,
+  'chords-by-ear': chordByEarQuestion,
 };
 
-export function generateQuestion(topicId: TopicId, rng: Rng = Math.random): Question {
-  return GENERATORS[topicId](rng);
+/** `strengths`: what is known so far, for topics that get harder over time. */
+export function generateQuestion(topicId: TopicId, rng: Rng = Math.random, strengths: Strengths = {}): Question {
+  return GENERATORS[topicId](rng, strengths);
 }

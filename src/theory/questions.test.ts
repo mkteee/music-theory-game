@@ -15,7 +15,7 @@ describe('generateQuestion', () => {
         expect(q.explanation).not.toBe('');
         if (q.answer.kind === 'choice') {
           const { options, whyNot } = q.answer;
-          expect(options).toHaveLength(4);
+          expect(options).toHaveLength(topic.id === 'chords-by-ear' ? 2 : 4);
           expect(new Set(options).size).toBe(options.length);
           expect(q.listen?.options.map((o) => o.label) ?? options).toEqual(options);
           if (q.listen) expect(Object.keys(whyNot).sort()).toEqual(options.filter((o) => o !== (q.answer.kind === 'choice' && q.answer.correct)).sort());
@@ -190,5 +190,37 @@ describe('intervals', () => {
     }
     expect([...formats].sort()).toEqual(['Build a', 'What is', 'Which interval', 'Which note']);
     expect(items.size).toBe(11);
+  });
+});
+
+describe('chords by ear', () => {
+  const optionsWith = (strengths: Record<string, number>) => {
+    const q = generateQuestion('chords-by-ear', seededRng(1), strengths);
+    return q.answer.kind === 'choice' ? q.answer.options : [];
+  };
+
+  it('adds minor 7 and minor 9 once the chords before them are solid', () => {
+    expect(optionsWith({})).toEqual(['Minor', 'Major']);
+    expect(optionsWith({ Minor: 5, Major: 4 })).toEqual(['Minor', 'Major']);
+    expect(optionsWith({ Minor: 5, Major: 5 })).toEqual(['Minor', 'Major', 'Minor 7']);
+    expect(optionsWith({ Minor: 5, Major: 5, 'Minor 7': 5 })).toEqual(['Minor', 'Major', 'Minor 7', 'Minor 9']);
+  });
+
+  it('keeps a chord that was introduced, even after a mistake', () => {
+    expect(optionsWith({ Minor: 0, Major: 5, 'Minor 7': 0 })).toEqual(['Minor', 'Major', 'Minor 7']);
+    expect(optionsWith({ Minor: 0, 'Minor 9': 1 })).toHaveLength(4);
+  });
+
+  it('plays the chord that is the answer, all notes at once', () => {
+    const rng = seededRng(2);
+    const shapes: Record<string, number[]> = { Minor: [0, 3, 7], Major: [0, 4, 7], 'Minor 7': [0, 3, 7, 10], 'Minor 9': [0, 3, 7, 10, 14] };
+    const all = { Minor: 5, Major: 5, 'Minor 7': 5, 'Minor 9': 5 };
+    for (let i = 0; i < 300; i++) {
+      const q = generateQuestion('chords-by-ear', rng, all);
+      const [chord = []] = q.listen?.prompt ?? [];
+      expect(chord.map((n) => n - (chord[0] ?? 0))).toEqual(shapes[q.item]);
+      expect(q.sound.at(-1)).toEqual(chord);
+      expect(q.explanation).not.toMatch(/#|bb|𝄫/);
+    }
   });
 });

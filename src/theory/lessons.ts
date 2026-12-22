@@ -206,6 +206,23 @@ export const LESSONS: Readonly<Record<TopicId, readonly LessonStep[]>> = {
       examples: [chord('Am7', 'A minor 7'), chord('Am9', 'A minor 9')],
     },
   ],
+  'chords-by-ear': [
+    {
+      title: 'Dark or bright',
+      text: 'Minor and major chords share the root and the 5th. Only the 3rd in the middle moves by a half step, and that changes the whole mood. Don’t count notes, just ask yourself: dark or bright?',
+      examples: [chord('Am', 'A minor'), chord('A', 'A major')],
+    },
+    {
+      title: 'Minor 7: softer',
+      text: 'Add the ♭7 on top of a minor chord. It stays dark, but loses its edge and sounds smoother. This is the chord behind many deep and dub techno stabs.',
+      examples: [chord('Am', 'A minor'), chord('Am7', 'A minor 7')],
+    },
+    {
+      title: 'Minor 9: wider',
+      text: 'Add the 9th as well, and the chord gets wide and a bit dreamy. The quiz starts with minor and major. Minor 7 joins once you know those two well, and minor 9 after that.',
+      examples: [chord('Am7', 'A minor 7'), chord('Am9', 'A minor 9')],
+    },
+  ],
   modes: [
     {
       title: 'Minor with one note changed',

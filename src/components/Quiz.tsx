@@ -43,7 +43,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
   const muted = useMuted();
 
   useEffect(() => {
-    if (question.listen) play(question.sound);
+    if (question.listen) play(question.listen.prompt ?? question.sound);
   }, [question]);
 
   const submit = useCallback(
@@ -162,7 +162,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
           className="listen"
           onClick={() => {
             if (muted) setMuted(false);
-            play(question.sound);
+            play(question.listen?.prompt ?? question.sound);
           }}
         >
           {muted ? 'Turn sound on and listen' : 'Listen again'}

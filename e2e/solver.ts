@@ -78,6 +78,12 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
     const root = ascii(m[2] ?? '');
     return { kind: 'notes', chromas: chromas([root, Note.transpose(root, INTERVALS[m[1] ?? ''] ?? '')]) };
   }
+  if (prompt === 'Which chord do you hear?') {
+    // The chord is struck twice.
+    const struck = heard.slice(0, heard.length / 2);
+    const shape = struck.map((n) => n - (struck[0] ?? 0)).join(' ');
+    return choice({ '0 3 7': 'Minor', '0 4 7': 'Major', '0 3 7 10': 'Minor 7', '0 3 7 10 14': 'Minor 9' }[shape] ?? shape);
+  }
   if (prompt === 'Which interval do you hear?') {
     const semis = (heard[1] ?? 0) - (heard[0] ?? 0);
     return pickOption((o) => chroma(Note.transpose('C', INTERVALS[o] ?? '')) === semis);
