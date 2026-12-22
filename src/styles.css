@@ -23,7 +23,6 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
 }
 
 button {
@@ -39,8 +38,11 @@ button {
     transform 0.05s;
 }
 
-button:hover:not(:disabled) {
-  border-color: var(--accent);
+/* Touch screens keep the hover style on whatever was tapped last. */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
 }
 
 button:active:not(:disabled) {
@@ -101,11 +103,70 @@ h2 {
 }
 
 .app {
-  max-width: 860px;
-  margin: 0 auto;
   /* Keep clear of the notch / home indicator when installed on an iPhone home screen. */
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  --left: max(1rem, env(safe-area-inset-left));
+  --right: max(1rem, env(safe-area-inset-right));
+  --bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  max-width: 860px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) var(--right) var(--bottom) var(--left);
+}
+
+main,
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The panel brings its own space at the bottom. */
+.app:has(.panel) {
+  padding-bottom: 0;
+}
+
+/* Buttons at the bottom of the screen, always in the same place. The content scrolls behind. */
+.panel {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  /* Leaves the piano visible; a longer explanation scrolls. */
+  max-height: 55vh;
+  max-height: 55dvh;
+  margin: auto calc(-1 * var(--right)) 0 calc(-1 * var(--left));
+  padding: 1rem var(--right) var(--bottom) var(--left);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.panel button {
+  min-height: 48px;
+}
+
+.panel > button {
+  flex-shrink: 0;
+}
+
+.panel-text {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panel-more {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+
+.panel-more button {
+  padding-inline: 0.5rem;
 }
 
 /* Keyboard hints are useless on touch screens. */
@@ -216,60 +277,171 @@ textarea {
   filter: grayscale(1);
 }
 
-/* Topics & progress --------------------------------------------------------- */
+/* Home screen --------------------------------------------------------------- */
 
-.topic-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 0.75rem;
-}
-
-.topic {
-  display: flex;
-  flex-direction: column;
+.review {
+  margin: 0.5rem 0 0.75rem;
+  padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
 
-.topic-start {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 1rem;
-  text-align: left;
-  background: none;
-  border-color: transparent;
+.review.open {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
 }
 
-.topic-actions {
-  display: flex;
-  justify-content: space-between;
-  border-top: 1px solid var(--border);
+.review h2,
+.review p {
+  margin: 0;
 }
 
-.topic-actions button {
-  min-height: 44px;
-  background: none;
-  border-color: transparent;
-  border-radius: 0 0 12px 12px;
-  color: var(--accent);
+.review p {
+  margin-top: 0.2rem;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
-.topic.locked .topic-start {
-  opacity: 0.45;
+.review p.done {
+  color: var(--good);
+}
+
+.review button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.75rem;
+}
+
+.list-title {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.list > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.topic-row {
+  display: flex;
+}
+
+.topic-start,
+.topic-more {
+  background: none;
+  border-color: transparent;
+  border-radius: 11px;
+}
+
+.topic-start {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.6rem 0 0.6rem 0.75rem;
+  text-align: left;
+}
+
+.topic-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.topic-text strong {
+  font-weight: 600;
 }
 
 .topic-meta {
-  margin-top: auto;
+  color: var(--muted);
   font-size: 0.8rem;
+}
+
+.topic-more {
+  padding: 0 1rem;
   color: var(--muted);
 }
 
-.topic-meta.done {
-  color: var(--good);
+.locked .topic-start {
+  padding-right: 1rem;
+  color: var(--muted);
+}
+
+.locked .ring {
+  margin: 0 5px; /* in line with the bigger rings */
+}
+
+.chevron {
+  display: block;
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+
+[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.topic-details {
+  /* In line with the title: ring, gap and padding. */
+  padding: 0 1rem 0.9rem calc(36px + 1.5rem);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.topic-details p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.topic-details .row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.topic-details button {
+  min-height: 44px;
+  color: var(--text);
+}
+
+.weak {
+  color: var(--bad);
+}
+
+.ring {
+  flex-shrink: 0;
+}
+
+.ring-track {
+  stroke: var(--border);
+}
+
+.ring-value {
+  stroke: var(--accent);
+}
+
+.ring-cone {
+  fill: var(--surface-2);
+}
+
+.ring-cap {
+  fill: #4a4d55;
 }
 
 .progress {
@@ -295,11 +467,6 @@ textarea {
 .badge {
   display: flex;
   flex-direction: column;
-  opacity: 0.6;
-}
-
-.badge.earned {
-  opacity: 1;
 }
 
 .badge.earned strong {
@@ -323,18 +490,15 @@ textarea {
   gap: 0.5rem;
 }
 
-.quiz-top > .muted {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* On both ends, line the symbols and texts up with the content below. */
+.quiz-top .quiet {
+  margin-right: -1rem;
 }
 
-.weak {
-  color: var(--bad);
-  font-size: 0.8rem;
+.quiz-top .close {
+  display: flex;
+  align-items: center;
+  margin: 0 0 0 -1rem;
 }
 
 .listen {
@@ -363,13 +527,8 @@ textarea {
 }
 
 .lesson-nav button,
-.skip,
-.open-lesson {
+.skip {
   min-height: 44px;
-}
-
-.open-lesson {
-  margin-left: 0.75rem;
 }
 
 .example.current {
@@ -380,24 +539,11 @@ textarea {
   font-weight: 600;
 }
 
-.back,
-.combo {
-  white-space: nowrap;
-}
-
 .back {
+  white-space: nowrap;
   min-height: 44px; /* Apple's minimum touch target */
   padding: 0.5rem 0.9rem;
   font-weight: 600;
-}
-
-.combo {
-  color: var(--muted);
-  font-size: 0.9em;
-}
-
-.combo.on {
-  color: var(--text);
 }
 
 .xp {
@@ -405,16 +551,16 @@ textarea {
 }
 
 .round-bar {
-  height: 3px;
-  margin-top: 0.75rem;
+  flex: 1;
+  height: 8px;
   background: var(--surface-2);
-  border-radius: 2px;
+  border-radius: 4px;
 }
 
 .round-bar > div {
   height: 100%;
   background: var(--accent);
-  border-radius: 2px;
+  border-radius: 4px;
   transition: width 0.3s;
 }
 
@@ -450,69 +596,80 @@ textarea {
   background: color-mix(in srgb, var(--good) 30%, var(--key, var(--surface-2))) !important;
 }
 
-.feedback {
-  margin-top: 1.25rem;
-  padding: 1rem;
-  border-radius: 8px;
-  border-left: 3px solid;
-  background: var(--surface-2);
+.choice mark {
+  color: inherit;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 
-.feedback.good {
-  border-color: var(--good);
+.feedback p {
+  margin: 0.5rem 0 0.9rem;
+  line-height: 1.45;
+}
+
+.feedback .mistakes p {
+  margin-bottom: 0;
 }
 
 .feedback.good strong {
   color: var(--good);
 }
 
-.feedback.bad {
-  border-color: var(--bad);
-}
-
 .feedback.bad strong {
   color: var(--bad);
 }
 
-.mistakes {
-  margin: 0.75rem 0 0;
-  padding-left: 1.2rem;
+/* Round summary ----------------------------------------------------------- */
+
+.score {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  margin-top: 1rem;
 }
 
-.mistakes li + li {
-  margin-top: 0.35rem;
+.score h2 {
+  margin: 0;
+  font-size: 1.3rem;
 }
 
-.rule {
-  color: var(--muted);
-  font-size: 0.92em;
+.score p {
+  margin: 0.3rem 0 0;
 }
 
-.rule-label,
-.tag {
-  display: inline-block;
-  margin-right: 0.5rem;
-  padding: 0 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 0.75em;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.score-ring {
+  display: grid;
+  place-items: center;
 }
 
-.summary {
-  text-align: center;
-}
-
-.summary .row {
-  justify-content: center;
+.score-ring > * {
+  grid-area: 1 / 1;
 }
 
 .big {
-  font-size: 2.5rem;
+  font-size: 1.6rem;
   font-weight: 600;
-  margin: 0.5rem 0;
-  color: var(--text);
+}
+
+.misses {
+  flex-shrink: 0;
+}
+
+.misses li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.misses .muted {
+  font-size: 0.85rem;
+}
+
+.misses strong {
+  font-weight: 600;
 }
 
 /* Piano ------------------------------------------------------------------- */
@@ -526,10 +683,14 @@ textarea {
   padding-bottom: 0.25rem;
 }
 
-/* On phones the piano uses the card's full width, enough for nine white keys. */
+/* On phones the piano uses the full width, enough for nine white keys. */
 @media (max-width: 600px) {
   .piano-scroll {
     margin-inline: -1.25rem;
+  }
+
+  .quiz .piano-scroll {
+    margin-inline: -1rem;
   }
 }
 
@@ -675,10 +836,6 @@ h3 {
 }
 
 /* Progress per key -------------------------------------------------------- */
-
-.focus {
-  margin-top: 1rem;
-}
 
 .key-grid {
   display: grid;

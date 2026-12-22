@@ -1,5 +1,4 @@
-import { setMuted } from '../audio/player';
-import { useMuted } from '../audio/useMuted';
+import { SoundButton } from './SoundButton';
 
 interface Props {
   onHome: () => void;
@@ -9,7 +8,6 @@ interface Props {
 }
 
 export function Header({ onHome, onSettings, showSound }: Props) {
-  const muted = useMuted();
   return (
     <header className="header">
       <button type="button" className="logo" onClick={onHome}>
@@ -20,11 +18,7 @@ export function Header({ onHome, onSettings, showSound }: Props) {
           Settings
         </button>
       )}
-      {showSound && (
-        <button type="button" className="quiet" aria-label="Sound" aria-pressed={!muted} onClick={() => { setMuted(!muted); }}>
-          Sound {muted ? 'off' : 'on'}
-        </button>
-      )}
+      {showSound && <SoundButton />}
     </header>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openCustomize } from './app';
 import { octaveFor, solve } from './solver';
 
 const KEY_LABELS = ['C', 'C♯ D♭', 'D', 'D♯ E♭', 'E', 'F', 'F♯ G♭', 'G', 'G♯ A♭', 'A', 'A♯ B♭', 'B'];
@@ -10,7 +11,7 @@ test('voice leading: shows the first chord, checks the lowest key and lets you c
     localStorage.setItem('technotheory.progress.v1', JSON.stringify({ version: 1, xp: 600, ...zero, topics: {} }));
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Customize: Inversions' }).click();
+  await openCustomize(page, 'Inversions');
   await page.getByRole('button', { name: 'Voice leading', exact: true }).click();
   await page.getByRole('button', { name: 'F', exact: true }).click();
   await page.getByRole('button', { name: 'Start round' }).click();

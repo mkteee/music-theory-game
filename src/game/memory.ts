@@ -74,8 +74,22 @@ export const dueness = (topicId: TopicId, item: string, memory: Memory, today: s
   elapsedDays(memory, today) / intervalOf(topicId, item, memory);
 
 /** Strength points lost by waiting: none until the item is due, then one per two intervals. */
-export const fading = (topicId: TopicId, item: string, memory: Memory, today: string): number =>
+const fading = (topicId: TopicId, item: string, memory: Memory, today: string): number =>
   Math.max(dueness(topicId, item, memory, today) - 1, 0) / 2;
+
+/** The parts of the progress that say how well items are known. */
+export interface Known {
+  items: Partial<Record<TopicId, Strengths>>;
+  memory: Memories;
+}
+
+/** The strength, less what faded since the item was due. Down to 1 at most: 0 is for mistakes. */
+export function strengthToday(topicId: TopicId, item: string, { items, memory }: Known, today: string): number | undefined {
+  const strength = items[topicId]?.[item];
+  const remembered = memory[topicId]?.[item];
+  if (strength === undefined || !remembered) return strength;
+  return Math.max(strength - fading(topicId, item, remembered, today), Math.min(strength, 1));
+}
 
 // ---------------------------------------------------------------------------
 // Progress from before this existed: strengths, but no dates.

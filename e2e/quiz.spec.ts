@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { startTopic } from './app';
+import { expectHome, openDetails, openLesson, startTopic } from './app';
 import { forgetNotes, heardNotes, notesOfQuestion, recordNotes } from './audio';
 import { octaveFor, solve } from './solver';
 
@@ -90,7 +90,7 @@ for (const topic of TOPICS) {
     for (let i = 1; i <= ROUND; i++) {
       await expect(counter(page)).toContainText(`${i}/${ROUND}`);
       await answerCorrectly(page);
-      await expect(quiz(page).locator('.combo')).toHaveText(`${i}× combo`);
+      if (i > 1) await expect(quiz(page).locator('.feedback')).toContainText(`${i}× combo`);
 
       // Alternate how the player continues: the reported bug was "continue does nothing after a correct answer".
       if (i % 2 === 1) await quiz(page).getByRole('button', { name: /^(Next|Finish round)/ }).click();
@@ -109,8 +109,8 @@ for (const topic of TOPICS) {
     // Enter continues on the summary as well ("Play again" is focused).
     await page.keyboard.press('Enter');
     await expect(counter(page)).toContainText(`1/${ROUND}`);
-    await quiz(page).getByRole('button', { name: '← Topics' }).click();
-    await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
+    await quiz(page).getByRole('button', { name: 'Back to topics' }).click();
+    await expectHome(page);
 
     expect(errors).toEqual([]);
   });
@@ -130,9 +130,7 @@ test('wrong answers explain the mistake and still continue', async ({ page }) =>
 
     const feedback = quiz(page).locator('.feedback.bad');
     await expect(feedback).toContainText('Not quite');
-    await expect(feedback.locator('.mistakes li').first()).not.toBeEmpty();
-    await expect(feedback.locator('.rule-label')).toHaveText('Rule');
-    await expect(quiz(page).locator('.combo')).toHaveText('0× combo');
+    await expect(feedback.locator('.mistakes p').first()).not.toBeEmpty();
 
     await page.keyboard.press('Enter');
     await expect(counter(page)).toContainText(`${i + 1}/${ROUND}`);
@@ -143,7 +141,7 @@ test('wrong answers explain the mistake and still continue', async ({ page }) =>
 test('progress shows at the top, grows during a round and survives a reload', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('.level-bar')).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: /^Daily review/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('region', { name: 'Daily review' })).toBeInViewport({ ratio: 1 });
   await startTopic(page, 'Minor scales');
   await expect(page.locator('.level-bar')).toContainText('0/50 XP');
   await answerCorrectly(page);
@@ -155,14 +153,19 @@ test('progress shows at the top, grows during a round and survives a reload', as
 
 test('locked topics cannot be started on a fresh profile', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByRole('button', { name: /^Intervals/ })).toBeDisabled();
+  // A tap only opens the details.
+  await page.getByRole('button', { name: /^Intervals/ }).click();
+  await expect(page.locator('.topic-details')).toContainText('building blocks of chords');
+  await expect(page.getByRole('button', { name: 'Customize: Intervals' })).toHaveCount(0);
+  await expectHome(page);
   await expect(page.getByRole('button', { name: /^Minor scales/ })).toBeEnabled();
 });
 
 test('relative keys is marked optional and stays playable', async ({ page }) => {
   await openWithAllTopicsUnlocked(page);
-  await expect(page.locator('.topic', { hasText: 'Optional' })).toHaveCount(1);
-  await startTopic(page, 'Relative keys Optional');
+  await openDetails(page, 'Relative keys');
+  await expect(page.locator('.topic-details')).toContainText('Optional');
+  await startTopic(page, 'Relative keys');
   await answerCorrectly(page);
 });
 
@@ -171,7 +174,7 @@ test('browser back returns from a quiz to the topic list', async ({ page }) => {
   await startTopic(page, 'Minor scales');
   await expect(quiz(page)).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
+  await expectHome(page);
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -242,7 +245,7 @@ test('a missed question shows up as needing work and comes back', async ({ page 
 
   const missed = await scaleName();
   await answerWrong();
-  await quiz(page).getByRole('button', { name: '← Topics' }).click();
+  await quiz(page).getByRole('button', { name: 'Back to topics' }).click();
   await expect(card).toContainText(`Needs work: ${missed}`);
 
   // Weighted at random, so allow plenty of questions. Missing it by chance is below 1 in 10^5.
@@ -286,24 +289,24 @@ test('a lesson opens on the first visit only, and can be reopened any time', asy
   await page.reload();
   await page.getByRole('button', { name: /^Minor scales/ }).click();
   await expect(quiz(page)).toBeVisible();
-  await quiz(page).getByRole('button', { name: '← Topics' }).click();
+  await quiz(page).getByRole('button', { name: 'Back to topics' }).click();
 
-  await page.getByRole('button', { name: 'Open lesson: Minor scales' }).click();
+  await openLesson(page, 'Minor scales');
   await expect(lesson).toContainText('Lesson 1/4');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
+  await expectHome(page);
   expect(errors).toEqual([]);
 });
 
 test('the lesson of a locked topic can be read, but does not start its quiz', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Open lesson: Techno modes' }).click();
+  await openLesson(page, 'Techno modes');
   const lesson = page.locator('section.lesson');
   await expect(lesson.getByRole('button', { name: 'Skip' })).toHaveCount(0);
   await lesson.getByRole('button', { name: 'Continue' }).click();
   await lesson.getByRole('button', { name: 'Continue' }).click();
   await lesson.getByRole('button', { name: 'Topics', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
+  await expectHome(page);
 });
 
 test('rereading the lesson after a mistake keeps the round', async ({ page }) => {

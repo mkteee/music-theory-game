@@ -33,7 +33,7 @@ export function Lesson({ topicId, doneLabel, onDone, exitLabel, onExit }: Props)
           ← {exitLabel}
         </button>
         <span className="muted">
-          Lesson {index + 1}/{steps.length} · {getTopic(topicId).title}
+          Lesson {index + 1}/{steps.length}
         </span>
         {!last && doneLabel !== exitLabel && (
           <button type="button" className="skip" onClick={onDone}>
@@ -41,6 +41,7 @@ export function Lesson({ topicId, doneLabel, onDone, exitLabel, onExit }: Props)
           </button>
         )}
       </div>
+      <p className="scope muted">{getTopic(topicId).title}</p>
       <h2 className="prompt">{step.title}</h2>
       <p className="lesson-text">{step.text}</p>
       <Examples key={index} examples={step.examples} />

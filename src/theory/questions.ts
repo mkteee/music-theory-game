@@ -25,6 +25,8 @@ export interface Topic {
   title: string;
   description: string;
   unlockLevel: number;
+  /** Number of different items it asks about, to tell how much of it is known. */
+  itemCount: number;
   /** Nice to know: never required for badges or for progressing. */
   optional?: boolean;
 }
@@ -35,74 +37,93 @@ export const TOPICS: readonly Topic[] = [
     title: 'Minor scales',
     description: 'Natural minor: the home of most techno basslines and pads.',
     unlockLevel: 1,
+    itemCount: 12,
   },
   {
     id: 'major-scales',
     title: 'Major scales',
     description: 'The reference point every other scale is described against.',
     unlockLevel: 1,
+    itemCount: 12,
   },
   {
     id: 'ear-training',
     title: 'Ear training',
     description: 'Hear a single note and name it, without a reference.',
     unlockLevel: 1,
+    itemCount: 12,
   },
   {
     id: 'intervals',
     title: 'Intervals',
     description: 'Name, build and hear distances: the building blocks of chords and hooks.',
     unlockLevel: 2,
+    itemCount: 11,
   },
   {
     id: 'triads',
     title: 'Chord tones',
     description: 'Spell major, minor and diminished triads.',
     unlockLevel: 3,
+    itemCount: 36,
   },
   {
     id: 'chords-in-key',
     title: 'Chords in a key',
     description: 'Which chords fit your track’s key, and their roman numerals.',
     unlockLevel: 4,
+    itemCount: 24,
   },
   {
     id: 'progressions',
     title: 'Techno progressions',
     description: 'Build, name and hear minor chord progressions and dub stabs.',
     unlockLevel: 4,
+    itemCount: 42,
   },
   {
     id: 'chords-by-ear',
     title: 'Chords by ear',
     description: 'Tell minor from major by ear, later also minor 7 and minor 9.',
     unlockLevel: 4,
+    itemCount: 4,
   },
   {
     id: 'modes',
     title: 'Techno modes',
     description: 'Dorian and Phrygian: darker and deeper flavours of minor.',
     unlockLevel: 5,
+    itemCount: 29,
   },
   {
     id: 'advanced-chords',
     title: 'Advanced chords',
     description: 'Sus, diminished, major 7, minor 11 and dominant 7: build and hear them.',
     unlockLevel: 5,
+    itemCount: 6,
   },
   {
     id: 'inversions',
     title: 'Inversions',
     description: 'The same chord with another note at the bottom, and later smooth voice leading.',
     unlockLevel: 5,
+    itemCount: 4,
   },
   {
     id: 'relative-keys',
     title: 'Relative keys',
     description: 'Major and minor keys that share the same notes.',
     unlockLevel: 3,
+    itemCount: 24,
     optional: true,
   },
+];
+
+/** How the home screen lists them. */
+export const TOPIC_GROUPS: readonly { title: string; topics: readonly TopicId[] }[] = [
+  { title: 'Scales and keys', topics: ['minor-scales', 'major-scales', 'relative-keys', 'modes'] },
+  { title: 'Chords', topics: ['intervals', 'triads', 'chords-in-key', 'progressions', 'advanced-chords', 'inversions'] },
+  { title: 'By ear', topics: ['ear-training', 'chords-by-ear'] },
 ];
 
 export function getTopic(id: TopicId): Topic {
@@ -118,6 +139,8 @@ export type QuestionAnswer =
       correct: string;
       /** What each wrong option actually is, shown when it gets picked. */
       whyNot: Record<string, string>;
+      /** The same in a few words, for the summary. */
+      hints?: Record<string, string>;
     }
   | {
       kind: 'notes';
@@ -135,9 +158,13 @@ export interface Question {
   /** What this question practises, e.g. "D minor". Saved with the progress, so keep the names stable. */
   item: string;
   prompt: string;
+  /** Short name for the summary, if there is a better one than the prompt. */
+  title?: string;
   answer: QuestionAnswer;
   /** Shown after answering, right or wrong. */
   explanation: string;
+  /** Replaces the explanation where the options already show the rest of it. */
+  rule?: string;
   /** What the answer sounds like, played after answering. */
   sound: Phrase;
   /** Piano keys lit up as part of the question. */
@@ -254,6 +281,8 @@ const SCALE_ALTERNATIVES = [
   { type: 'lydian', label: 'Lydian', clue: 'major with a raised 4th' },
 ] as const;
 
+const DEGREES = ['root', '2nd', '3rd', '4th', '5th', '6th', '7th'] as const;
+
 interface ScaleSpec {
   topicId: TopicId;
   root: string;
@@ -280,6 +309,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng, filter: QuestionFilter): Quest
     return {
       topicId,
       item: name,
+      title: name,
       prompt: `Select all notes of ${name}.`,
       answer: { kind: 'notes', correct: notes, root, name, family: 'scale' },
       explanation,
@@ -290,6 +320,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng, filter: QuestionFilter): Quest
   // Which spelling is right? Wrong options are other scales on the same root.
   const correct = spelled(notes);
   const whyNot: Record<string, string> = {};
+  const hints: Record<string, string> = {};
   for (const alt of shuffle(SCALE_ALTERNATIVES, rng)) {
     const altNotes = Scale.get(`${root} ${alt.type}`).notes;
     const option = spelled(altNotes);
@@ -299,15 +330,19 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng, filter: QuestionFilter): Quest
       const wanted = notes[i] ?? '';
       return note === wanted ? [] : [`${pretty(note)} instead of ${pretty(wanted)} (the ${role(root, wanted).replace(/ \(.*/, '')})`];
     });
+    const degrees = altNotes.flatMap((note, i) => (note === notes[i] ? [] : [DEGREES[i] ?? '']));
+    hints[option] = `You picked ${alt.label}: watch the ${new Intl.ListFormat('en-GB').format(degrees)}`;
     whyNot[option] = `That's ${pretty(root)} ${alt.label}, ${alt.clue}. It has ${differences.join(', ')}.`;
     if (Object.keys(whyNot).length === 3) break;
   }
   return {
     topicId,
     item: name,
+    title: name,
     prompt: `Which of these is ${name}?`,
-    answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot },
+    answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot, hints },
     explanation,
+    rule,
     sound,
   };
 }

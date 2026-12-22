@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDetails } from './app';
 import { recordNotes } from './audio';
 
 test.beforeEach(({ page }) => recordNotes(page));
@@ -22,7 +23,7 @@ test('key focus asks for keys once, then starts right away', async ({ page }) =>
   await minor.getByRole('button', { name: 'E', exact: true }).click();
   await page.getByRole('button', { name: 'Start round' }).click();
   const quiz = page.locator('section.quiz');
-  await expect(quiz).toContainText('1/10 · Key focus');
+  await expect(quiz).toHaveAccessibleName('Key focus');
   await expect(quiz.locator('.scope')).toHaveText('E, F minor');
   await page.goBack();
 
@@ -34,7 +35,9 @@ test('key focus asks for keys once, then starts right away', async ({ page }) =>
 
 test('key focus is locked on a fresh profile', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByRole('button', { name: /^Key focus/ })).toBeDisabled();
+  await page.getByRole('button', { name: /^Key focus/ }).click();
+  await expect(page.getByRole('button', { name: 'Progress per key' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose keys' })).toHaveCount(0);
 });
 
 test('the key overview shows weak and solid keys, and a tap trains one', async ({ page }) => {
@@ -44,6 +47,7 @@ test('the key overview shows weak and solid keys, and a tap trains one', async (
     focusKeys: ['E minor'],
     items: { 'minor-scales': { ...known, 'C♯ minor': 0 }, triads: known, 'chords-in-key': known, progressions: known },
   });
+  await openDetails(page, 'Key focus');
   await page.getByRole('button', { name: 'Progress per key' }).click();
   const minor = page.getByRole('group', { name: 'Minor', exact: true });
   await expect(minor.getByRole('button')).toHaveCount(12);

@@ -15,8 +15,9 @@ async function answerAnything(page: Page) {
 test('the daily review asks what is due across topics and is done once a day', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-22T20:00:00') });
   await page.goto('./');
-  const card = page.getByRole('button', { name: /^Daily review/ });
-  await expect(card).toBeDisabled();
+  const card = page.getByRole('region', { name: 'Daily review' });
+  await expect(card).toContainText('Train any topic first');
+  await expect(card.getByRole('button')).toHaveCount(0);
   await page.evaluate(() => {
     const zero = { answered: 0, correct: 0, bestCombo: 0, dailyStreak: 0, bestDailyStreak: 0, lastPlayedDay: null };
     const items = { 'minor-scales': { 'F minor': 0, 'A minor': 5 }, 'major-scales': { 'D major': 0 } };
@@ -24,18 +25,19 @@ test('the daily review asks what is due across topics and is done once a day', a
   });
   await page.reload();
   // Saved before items had dates: only the missed ones are due right away.
-  await expect(card).toContainText('Not done today · 2 due');
+  await expect(card).toContainText('2 questions you are about to forget');
 
   // Leaving halfway doesn't count. (Both stay weak even if the first guess happens to be right.)
-  await card.click();
+  await card.getByRole('button', { name: 'Start review' }).click();
   await answerAnything(page);
   await page.goBack();
-  await expect(card).toContainText('Not done today');
+  await expect(card).toContainText('you are about to forget');
 
-  await card.click();
+  await card.getByRole('button', { name: 'Start review' }).click();
   const prompts: string[] = [];
   for (let i = 1; i <= 10; i++) {
-    await expect(quiz(page)).toContainText(`${i}/10 · Daily review`);
+    await expect(quiz(page)).toHaveAccessibleName('Daily review');
+    await expect(quiz(page).locator('.quiz-top')).toContainText(`${i}/10`);
     prompts.push((await quiz(page).locator('.prompt').textContent()) ?? '');
     await answerAnything(page);
     await quiz(page).getByRole('button', { name: /^(Next|Finish round)/ }).click();
@@ -45,7 +47,7 @@ test('the daily review asks what is due across topics and is done once a day', a
 
   // Another one is possible right away.
   await page.getByRole('button', { name: /^Play again/ }).click();
-  await expect(quiz(page)).toContainText('1/10 · Daily review');
+  await expect(quiz(page).locator('.quiz-top')).toContainText('1/10');
   await page.goBack();
   await expect(card).toContainText('✓ Done for today');
   await page.reload();
@@ -54,7 +56,7 @@ test('the daily review asks what is due across topics and is done once a day', a
   // The app stays in memory overnight and is reopened the next day.
   await page.clock.setSystemTime(new Date('2026-12-23T08:00:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(card).toContainText('Not done today');
+  await expect(card.getByRole('button', { name: 'Start review' })).toBeVisible();
 });
 
 test('known items come back when they are due', async ({ page }) => {
@@ -72,9 +74,9 @@ test('known items come back when they are due', async ({ page }) => {
     localStorage.setItem('technotheory.progress.v1', JSON.stringify({ version: 1, xp: 0, ...zero, topics: {}, items, memory }));
   });
   await page.reload();
-  const card = page.getByRole('button', { name: /^Daily review/ });
-  await expect(card).toContainText('Not done today · nothing due');
+  const card = page.getByRole('region', { name: 'Daily review' });
+  await expect(card).toContainText('Nothing is due today');
   await page.clock.setSystemTime(new Date('2026-12-24T08:00:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(card).toContainText('Not done today · 1 due');
+  await expect(card).toContainText('1 question you are about to forget');
 });

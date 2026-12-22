@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectHome } from './app';
 
 const STORAGE_KEY = 'technotheory.progress.v1';
 const localDay = (offsetDays = 0) => {
@@ -64,7 +65,7 @@ test('browser back leaves the settings', async ({ page }) => {
   await page.goto('./');
   await openSettings(page);
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
+  await expectHome(page);
 });
 
 for (const [when, day, title] of [

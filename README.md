@@ -43,7 +43,7 @@ src/
 
 ## Lessons
 
-Each topic has a short lesson (`src/theory/lessons.ts`): plain text plus examples that are generated from note names, shown on the piano and played. It opens on the first visit and can be reopened from the topic card.
+Each topic has a short lesson (`src/theory/lessons.ts`): plain text plus examples that are generated from note names, shown on the piano and played. It opens on the first visit and can be reopened from the home screen.
 
 ## App icon
 
@@ -51,7 +51,7 @@ The source is `assets/icon.svg`. After changing it, run `scripts/render-icons.mj
 
 ## Smart repetition
 
-Every question practises one item, such as D minor. The app stores a strength from 0 to 5 per item, and topic rounds ask missed items up to 16 times as often as solid ones (`src/game/repetition.ts`). Topic cards list what still needs work. Item names are stored with the progress, so renaming them loses their strength.
+Every question practises one item, such as D minor. The app stores a strength from 0 to 5 per item, and topic rounds ask missed items up to 16 times as often as solid ones (`src/game/repetition.ts`). The home screen lists what still needs work, and a ring per topic shows how much of it is known (`src/game/mastery.ts`). Item names are stored with the progress, so renaming them loses their strength.
 
 The daily review uses spaced repetition instead (`src/game/memory.ts`). [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm), through `ts-fsrs`, estimates per item how long it will be remembered, and it is due again when the chance of knowing it drops to 90%. The intervals grow with every review that goes well.
 

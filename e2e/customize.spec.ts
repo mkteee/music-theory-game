@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { startTopic } from './app';
+import { openCustomize, openDetails, startTopic } from './app';
 import { recordNotes } from './audio';
 
 test.beforeEach(({ page }) => recordNotes(page));
@@ -20,7 +20,7 @@ async function skipQuestion(page: Page) {
 
 test('a customized round only asks what was picked, and the pick is remembered', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Customize: Minor scales' }).click();
+  await openCustomize(page, 'Minor scales');
   await chip(page, 'Piano').click();
   await chip(page, 'F').click();
   await expect(page.locator('.customize')).toContainText('Only 1 different question fits');
@@ -36,7 +36,7 @@ test('a customized round only asks what was picked, and the pick is remembered',
   await page.goBack();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Customize: Minor scales' }).click();
+  await openCustomize(page, 'Minor scales');
   await expect(chip(page, 'F')).toHaveAttribute('aria-pressed', 'true');
   await expect(chip(page, 'G')).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Reset' }).click();
@@ -50,13 +50,14 @@ test('a customized round only asks what was picked, and the pick is remembered',
 
 test('one sound alone cannot be trained by ear, and locked topics cannot be customized', async ({ page }) => {
   await page.goto('./');
+  await openDetails(page, 'Chords by ear');
   await expect(page.getByRole('button', { name: 'Customize: Chords by ear' })).toHaveCount(0);
   await page.evaluate(() => {
     const zero = { answered: 0, correct: 0, bestCombo: 0, dailyStreak: 0, bestDailyStreak: 0, lastPlayedDay: null };
     localStorage.setItem('technotheory.progress.v1', JSON.stringify({ version: 1, xp: 600, ...zero, topics: {} }));
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Customize: Chords by ear' }).click();
+  await openCustomize(page, 'Chords by ear');
   await chip(page, 'Minor 9').click();
   await expect(page.getByRole('button', { name: 'Start round' })).toBeDisabled();
   await chip(page, 'Minor 7').click();

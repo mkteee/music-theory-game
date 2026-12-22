@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { releaseAudio, unlockAudio } from './audio/player';
 import { Customize } from './components/Customize';
-import { FocusCard } from './components/FocusCard';
 import { Header } from './components/Header';
 import { KeyOverview } from './components/KeyOverview';
 import { KeyPicker } from './components/KeyPicker';
@@ -11,7 +10,7 @@ import { ProgressPanel } from './components/ProgressPanel';
 import { Quiz } from './components/Quiz';
 import { ReviewCard } from './components/ReviewCard';
 import { Settings } from './components/Settings';
-import { TopicGrid } from './components/TopicGrid';
+import { TopicList } from './components/TopicList';
 import { localDay } from './game/days';
 import { levelForXp, loadProgress, saveProgress, type Progress } from './game/progress';
 import { protectStorage } from './game/protectStorage';
@@ -101,8 +100,11 @@ export function App() {
 
   return (
     <div className="app">
-      <Header onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz' || screen.name === 'lesson'} />
-      {(screen.name === 'home' || screen.name === 'quiz') && <LevelBar progress={progress} />}
+      {/* The quiz has a smaller header of its own. */}
+      {screen.name !== 'quiz' && (
+        <Header onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'lesson'} />
+      )}
+      {screen.name === 'home' && <LevelBar progress={progress} />}
       <main>
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (
@@ -111,17 +113,14 @@ export function App() {
               progress={progress}
               onStart={() => { startSession({ kind: 'review', questions: buildReview(progress, localDay(new Date())) }); }}
             />
-            <FocusCard
-              progress={progress}
-              onStart={() => { startSession({ kind: 'focus', keys: progress.focusKeys }); }}
-              onChoose={() => { openInner({ name: 'keys' }); }}
-              onOverview={() => { openInner({ name: 'key-overview' }); }}
-            />
-            <TopicGrid
+            <TopicList
               progress={progress}
               onStart={startTopic}
               onLesson={openLesson}
               onCustomize={(topicId) => { openInner({ name: 'customize', topicId }); }}
+              onFocus={() => { startSession({ kind: 'focus', keys: progress.focusKeys }); }}
+              onChooseKeys={() => { openInner({ name: 'keys' }); }}
+              onKeyOverview={() => { openInner({ name: 'key-overview' }); }}
             />
             <ProgressPanel progress={progress} />
           </>

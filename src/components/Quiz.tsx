@@ -3,6 +3,7 @@ import { play, setMuted } from '../audio/player';
 import { useMuted } from '../audio/useMuted';
 import { localDay } from '../game/days';
 import { applyAnswer, levelForXp, type Progress } from '../game/progress';
+import { missOf, type Miss } from '../game/misses';
 import { REVIEW_LENGTH } from '../game/review';
 import { nextInSession, sessionScope, sessionTitle, type Session } from '../game/session';
 import { mistakeFeedback } from '../theory/feedback';
@@ -10,9 +11,13 @@ import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
 import { midiOfKey } from '../theory/phrases';
 import { checkAnswer, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
+import { Header } from './Header';
 import { Lesson } from './Lesson';
+import { LevelBar } from './LevelBar';
 import { NotePicker } from './NotePicker';
 import { Piano } from './Piano';
+import { SoundButton } from './SoundButton';
+import { Summary } from './Summary';
 
 const ROUND_LENGTH = REVIEW_LENGTH;
 
@@ -46,10 +51,14 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
   const [picked, setPicked] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [combo, setCombo] = useState(0);
-  const [round, setRound] = useState({ correct: 0, xp: 0, bestCombo: 0 });
+  const [xp, setXp] = useState(0);
+  const [misses, setMisses] = useState<readonly Miss[]>([]);
   const [done, setDone] = useState(false);
   const [lessonOpen, setLessonOpen] = useState(false);
   const muted = useMuted();
+
+  // The topic list or a long explanation may have been scrolled down.
+  useEffect(() => { window.scrollTo(0, 0); }, [question, done]);
 
   useEffect(() => {
     if (question.listen) play(question.listen.prompt ?? question.sound, true);
@@ -66,17 +75,10 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
       const reviewDone = session.kind === 'review' && index + 1 === ROUND_LENGTH;
       onProgress(reviewDone ? { ...result.progress, lastReviewDay: today } : result.progress);
       setCombo(newCombo);
-      setFeedback({
-        correct,
-        xpGained: result.xpGained,
-        leveledUp: result.leveledUp,
-        mistakes: mistakeFeedback(question, response),
-      });
-      setRound((r) => ({
-        correct: r.correct + (correct ? 1 : 0),
-        xp: r.xp + result.xpGained,
-        bestCombo: Math.max(r.bestCombo, newCombo),
-      }));
+      const mistakes = mistakeFeedback(question, response);
+      setFeedback({ correct, xpGained: result.xpGained, leveledUp: result.leveledUp, mistakes });
+      setXp((sum) => sum + result.xpGained);
+      if (!correct) setMisses((list) => [...list, missOf(question, response, mistakes)]);
     },
     [feedback, question, combo, progress, onProgress, session, index],
   );
@@ -122,48 +124,50 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
 
   if (done) {
     return (
-      <section className="card summary">
-        <h2>Round complete</h2>
-        <p className="big">
-          {round.correct}/{ROUND_LENGTH}
-        </p>
-        <p>
-          +{round.xp} XP · best combo {round.bestCombo}× · level {levelForXp(progress.xp)}
-        </p>
-        <p className="muted">{round.correct === ROUND_LENGTH ? 'Flawless set.' : round.correct >= 7 ? 'Solid set.' : 'Keep digging, it sticks with repetition.'}</p>
-        <div className="row">
-          {/* Focused so Enter keeps working as "continue" on the summary too. */}
-          <button type="button" className="primary" onClick={onAgain} autoFocus>
-            Play again <kbd>Enter</kbd>
-          </button>
-          <button type="button" onClick={onExit}>
-            Back to topics
-          </button>
-        </div>
-      </section>
+      <>
+        <Header onHome={onExit} showSound />
+        <LevelBar progress={progress} />
+        <Summary
+          title={sessionTitle(session)}
+          correct={ROUND_LENGTH - misses.length}
+          total={ROUND_LENGTH}
+          xp={xp}
+          misses={misses}
+          onAgain={onAgain}
+          onExit={onExit}
+        />
+      </>
     );
   }
 
   if (lessonOpen) {
     const close = () => { setLessonOpen(false); };
-    return <Lesson topicId={question.topicId} doneLabel="Question" onDone={close} exitLabel="Question" onExit={close} />;
+    return (
+      <>
+        <Header onHome={onExit} showSound />
+        <Lesson topicId={question.topicId} doneLabel="Question" onDone={close} exitLabel="Question" onExit={close} />
+      </>
+    );
   }
 
   const { answer } = question;
   return (
-    <section className="card quiz">
+    <section className="quiz screen" aria-label={sessionTitle(session)}>
       <div className="quiz-top">
-        <button type="button" className="back" onClick={onExit}>
-          ← Topics
+        <button type="button" className="quiet close" aria-label="Back to topics" onClick={onExit}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 2.5l11 11m0-11l-11 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
         </button>
+        <div className="round-bar">
+          <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
+        </div>
         <span className="muted">
-          {index + 1}/{ROUND_LENGTH} · {sessionTitle(session)}
+          {index + 1}/{ROUND_LENGTH}
         </span>
-        <span className={combo >= 3 ? 'combo on' : 'combo'}>{combo}× combo</span>
+        <SoundButton />
       </div>
-      <div className="round-bar">
-        <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
-      </div>
+      <LevelBar progress={progress} />
 
       {scope && <p className="scope muted">{scope}</p>}
       <h2 className="prompt">{question.prompt}</h2>
@@ -227,45 +231,49 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
               >
                 Check <kbd>Enter</kbd>
               </button>
-              <span className="muted">{chromasOfKeys(selected).size} notes selected</span>
+              <span className="muted">{chromasOfKeys(selected).size} {chromasOfKeys(selected).size === 1 ? 'note' : 'notes'} selected</span>
             </div>
           )}
         </>
       )}
 
       {feedback && (
-        <div className={feedback.correct ? 'feedback good' : 'feedback bad'} role="status">
-          <strong>{feedback.correct ? 'Correct' : 'Not quite'}</strong>
-          {feedback.correct && <span className="muted xp">+{feedback.xpGained} XP</span>}
-          {feedback.leveledUp && <span className="muted xp">Level {levelForXp(progress.xp)} reached</span>}
-          {feedback.mistakes.length > 0 && (
-            <ul className="mistakes">
-              {feedback.mistakes.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
-          <p className={feedback.correct ? undefined : 'rule'}>
-            {!feedback.correct && <span className="rule-label">Rule</span>}
-            {question.explanation}
-          </p>
-          {!muted && (
-            <div className="row sounds">
-              {(question.listen?.options ?? question.compare ?? [{ label: 'it again', sound: question.sound }]).map(({ label, sound }) => (
-                <button type="button" key={label} onClick={() => { play(sound, question.listen !== undefined); }}>
-                  Hear {label}
-                </button>
-              ))}
+        <div className={feedback.correct ? 'panel feedback good' : 'panel feedback bad'}>
+          <div className="panel-text">
+            <div role="status">
+              <strong>{feedback.correct ? 'Correct' : 'Not quite'}</strong>
+              {feedback.correct && (
+                <span className="muted xp">
+                  +{feedback.xpGained} XP{combo > 1 && ` · ${combo}× combo`}
+                </span>
+              )}
+              {feedback.leveledUp && <span className="muted xp">Level {levelForXp(progress.xp)} reached</span>}
+              {feedback.mistakes.length > 0 && (
+                <div className="mistakes">
+                  {feedback.mistakes.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+              )}
+              <p className={feedback.correct ? undefined : 'muted'}>{question.rule ?? question.explanation}</p>
             </div>
-          )}
+            <div className="panel-more">
+              {!muted &&
+                (question.listen?.options ?? question.compare ?? [{ label: 'it again', sound: question.sound }]).map(({ label, sound }) => (
+                  <button type="button" key={label} onClick={() => { play(sound, question.listen !== undefined); }}>
+                    Hear {label}
+                  </button>
+                ))}
+              {!feedback.correct && (
+                <button type="button" onClick={() => { setLessonOpen(true); }}>
+                  Reread the lesson
+                </button>
+              )}
+            </div>
+          </div>
           <button type="button" className="primary" onClick={next} autoFocus>
             {index + 1 >= ROUND_LENGTH ? 'Finish round' : 'Next'} <kbd>Enter</kbd>
           </button>
-          {!feedback.correct && (
-            <button type="button" className="open-lesson" onClick={() => { setLessonOpen(true); }}>
-              Reread the lesson
-            </button>
-          )}
         </div>
       )}
     </section>

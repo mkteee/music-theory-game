@@ -70,7 +70,6 @@ describe('mistakeFeedback for multiple choice', () => {
     };
     expect(mistakeFeedback(q, { kind: 'choice', value: 'Phrygian' })).toEqual([
       'Phrygian is minor with a ♭2.',
-      'The answer is Dorian.',
     ]);
     expect(mistakeFeedback(q, { kind: 'choice', value: 'Dorian' })).toEqual([]);
   });

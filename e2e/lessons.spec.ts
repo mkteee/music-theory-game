@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLesson } from './app';
 
 const TOPICS = [
   'Minor scales', 'Major scales', 'Ear training', 'Intervals', 'Chord tones',
@@ -19,7 +20,7 @@ const measure = (page: Page) =>
 for (const topic of TOPICS) {
   test(`${topic}: every lesson example is fully visible and centred`, async ({ page }) => {
     await page.goto('./');
-    await page.getByRole('button', { name: `Open lesson: ${topic}` }).click();
+    await openLesson(page, topic);
     const lesson = page.locator('section.lesson');
     for (;;) {
       const examples = lesson.locator('.example', { hasText: '▶' });
@@ -43,7 +44,7 @@ for (const topic of TOPICS) {
 
 test('a progression lights up one chord at a time, and each chord can be tapped', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Open lesson: Techno progressions' }).click();
+  await openLesson(page, 'Techno progressions');
   const lesson = page.locator('section.lesson');
   const lit = () => lesson.locator('.key.lit').evaluateAll((keys) => keys.map((k) => k.getAttribute('aria-label')?.split(',')[0]).sort());
 

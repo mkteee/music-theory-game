@@ -120,7 +120,7 @@ export function mistakeFeedback(question: Question, response: UserResponse): str
   if (answer.kind === 'choice' && response.kind === 'choice') {
     if (response.value === answer.correct) return [];
     const why = answer.whyNot[response.value];
-    return [why ?? `${response.value} is not it.`, `The answer is ${answer.correct}.`];
+    return [why ?? `${response.value} is not it.`];
   }
   if (answer.kind === 'notes' && response.kind === 'notes') {
     return notesFeedback(answer, response.chromas, response.bass);
