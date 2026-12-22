@@ -44,6 +44,22 @@ describe('mistakeFeedback for notes', () => {
   });
 });
 
+describe('mistakeFeedback for intervals', () => {
+  const minorThird: Question = {
+    ...dMinor,
+    answer: { kind: 'notes', correct: ['A', 'C'], root: 'A', name: 'a minor 3rd', family: 'interval' },
+  };
+
+  it('says how far off the distance was', () => {
+    expect(play(minorThird, ['A', 'C#'])).toEqual(["You went up 4 semitones from A, but a minor 3rd is 3. That's 1 too many."]);
+    expect(play(minorThird, ['A', 'B'])).toEqual(["You went up 2 semitones from A, but a minor 3rd is 3. That's 1 too few."]);
+    expect(play(minorThird, ['C'])).toEqual(['Your selection has no A. Start there and count up 3 semitones for a minor 3rd.']);
+    expect(play(minorThird, ['A'])).toEqual(['The second note is missing. Count up 3 semitones from A.']);
+    expect(play(minorThird, ['A', 'C', 'E'])).toEqual(['Select exactly two notes: A and one more. Count up 3 semitones.']);
+    expect(play(minorThird, ['A', 'C'])).toEqual([]);
+  });
+});
+
 describe('mistakeFeedback for multiple choice', () => {
   it('explains the picked option and gives the answer', () => {
     const q: Question = {

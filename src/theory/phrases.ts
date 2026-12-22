@@ -39,7 +39,3 @@ export function progressionPhrase(chords: readonly (readonly string[])[]): Phras
     return [stab, stab];
   });
 }
-
-export function notePhrase(...notes: string[]): Phrase {
-  return ascending(notes).map((n) => [n]);
-}

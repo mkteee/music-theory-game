@@ -47,12 +47,31 @@ function semitoneOffset(a: number, b: number): number {
   return ((b - a + 18) % 12) - 6;
 }
 
+const semitones = (n: number) => `${n} semitone${n === 1 ? '' : 's'}`;
+
+/** For two notes, only the distance matters: say how far off it was. */
+function intervalFeedback(
+  { root, name, correct }: Extract<Question['answer'], { kind: 'notes' }>,
+  selected: ReadonlySet<number>,
+): string[] {
+  const rootChroma = chromaOf(root);
+  const wanted = (chromaOf(correct[1] ?? root) - rootChroma + 12) % 12;
+  if (!selected.has(rootChroma)) return [`Your selection has no ${pretty(root)}. Start there and count up ${semitones(wanted)} for ${name}.`];
+  const others = [...selected].filter((c) => c !== rootChroma);
+  const [played] = others;
+  if (played === undefined) return [`The second note is missing. Count up ${semitones(wanted)} from ${pretty(root)}.`];
+  if (others.length > 1) return [`Select exactly two notes: ${pretty(root)} and one more. Count up ${semitones(wanted)}.`];
+  const distance = (played - rootChroma + 12) % 12;
+  return [`You went up ${semitones(distance)} from ${pretty(root)}, but ${name} is ${wanted}. That's ${Math.abs(wanted - distance)} too ${distance > wanted ? 'many' : 'few'}.`];
+}
+
 function notesFeedback(
   answer: Extract<Question['answer'], { kind: 'notes' }>,
   selected: ReadonlySet<number>,
 ): string[] {
   const { root, name, correct, family } = answer;
   if (sameChromas(chromaSet(correct), selected)) return [];
+  if (family === 'interval') return intervalFeedback(answer, selected);
   const lines: string[] = [];
 
   const recognised = recognise(root, family, selected);

@@ -74,6 +74,14 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
       return ivl !== undefined && (chroma(Note.transpose('C', ivl)) + 12) % 12 === semis;
     });
   }
+  if ((m = /^Build a (.+): select (\S+) and the note above it\.$/.exec(prompt))) {
+    const root = ascii(m[2] ?? '');
+    return { kind: 'notes', chromas: chromas([root, Note.transpose(root, INTERVALS[m[1] ?? ''] ?? '')]) };
+  }
+  if (prompt === 'Which interval do you hear?') {
+    const semis = (heard[1] ?? 0) - (heard[0] ?? 0);
+    return pickOption((o) => chroma(Note.transpose('C', INTERVALS[o] ?? '')) === semis);
+  }
   if ((m = /^What is the relative major of (\S+) minor\?$/.exec(prompt))) {
     return choice(`${pretty(Key.minorKey(ascii(m[1] ?? '')).relativeMajor)} major`);
   }

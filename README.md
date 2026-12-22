@@ -41,6 +41,10 @@ src/
 
 `theory/` and `game/` are framework-free and covered by unit tests; the UI only wires them together.
 
+## Lessons
+
+Each topic has a short lesson (`src/theory/lessons.ts`): plain text plus examples that are generated from note names, shown on the piano and played. It opens on the first visit and can be reopened from the topic card.
+
 ## Smart repetition
 
 Every question practises one item, such as D minor. The app stores a strength from 0 to 5 per item, and missed items are asked up to 16 times as often as solid ones (`src/game/repetition.ts`). Topic cards list what still needs work. Item names are stored with the progress, so renaming them loses their strength.

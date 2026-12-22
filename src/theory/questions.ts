@@ -1,6 +1,6 @@
 import { Chord, Key, Note, Scale } from 'tonal';
 import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, role, sameChromas } from './notes';
-import { chordPhrase, midiOfKey, notePhrase, progressionPhrase, scalePhrase, type Phrase } from './phrases';
+import { chordPhrase, midiOfKey, progressionPhrase, scalePhrase, type Phrase } from './phrases';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -45,7 +45,7 @@ export const TOPICS: readonly Topic[] = [
   {
     id: 'intervals',
     title: 'Intervals',
-    description: 'Distances between notes: the building blocks of chords and hooks.',
+    description: 'Name, build and hear distances: the building blocks of chords and hooks.',
     unlockLevel: 2,
   },
   {
@@ -98,10 +98,10 @@ export type QuestionAnswer =
   | {
       kind: 'notes';
       correct: string[];
-      /** Root and display name of the scale/chord, used to explain wrong notes. */
+      /** Root and display name of the scale, chord or interval, used to explain wrong notes. */
       root: string;
       name: string;
-      family: 'scale' | 'chord';
+      family: 'scale' | 'chord' | 'interval';
     };
 
 export interface Question {
@@ -294,79 +294,111 @@ function minorScaleQuestion(rng: Rng): Question {
 }
 
 const INTERVALS = [
-  { name: '2m', label: 'minor 2nd', semitones: 1 },
-  { name: '2M', label: 'major 2nd', semitones: 2 },
-  { name: '3m', label: 'minor 3rd', semitones: 3 },
-  { name: '3M', label: 'major 3rd', semitones: 4 },
-  { name: '4P', label: 'perfect 4th', semitones: 5 },
-  { name: '5d', label: 'tritone (dim 5th)', semitones: 6 },
-  { name: '5P', label: 'perfect 5th', semitones: 7 },
-  { name: '6m', label: 'minor 6th', semitones: 8 },
-  { name: '6M', label: 'major 6th', semitones: 9 },
-  { name: '7m', label: 'minor 7th', semitones: 10 },
-  { name: '7M', label: 'major 7th', semitones: 11 },
+  { name: '2m', label: 'minor 2nd', semitones: 1, character: 'It rubs: this is the tense half step of Phrygian.' },
+  { name: '2M', label: 'major 2nd', semitones: 2, character: 'A plain step, as in most scale runs.' },
+  { name: '3m', label: 'minor 3rd', semitones: 3, character: 'Dark: it makes a chord minor.' },
+  { name: '3M', label: 'major 3rd', semitones: 4, character: 'Bright: it makes a chord major.' },
+  { name: '4P', label: 'perfect 4th', semitones: 5, character: 'Open and steady: a perfect 5th turned upside down.' },
+  { name: '5d', label: 'tritone (dim 5th)', semitones: 6, character: 'Unstable: exactly half an octave, and it wants to move on.' },
+  { name: '5P', label: 'perfect 5th', semitones: 7, character: 'Hollow and stable: it is in every minor and major chord.' },
+  { name: '6m', label: 'minor 6th', semitones: 8, character: 'Dark and yearning: the ♭6 of natural minor.' },
+  { name: '6M', label: 'major 6th', semitones: 9, character: 'Warm: the note that sets Dorian apart from minor.' },
+  { name: '7m', label: 'minor 7th', semitones: 10, character: 'Soft tension: the top note of a minor 7 stab.' },
+  { name: '7M', label: 'major 7th', semitones: 11, character: 'Sharp tension: only a half step below the octave.' },
 ] as const;
 
 const hasDoubleAccidental = (note: string) => note.includes('##') || note.includes('bb');
+const inSemitones = (n: number) => `${n} semitone${n === 1 ? '' : 's'}`;
 
 function intervalQuestion(rng: Rng): Question {
-  for (;;) {
-    const root = pick(INTERVAL_ROOTS, rng);
-    const interval = pick(INTERVALS, rng);
-    const target = Note.transpose(root, interval.name);
-    if (hasDoubleAccidental(target)) continue;
+  const root = pick(INTERVAL_ROOTS, rng);
+  const usable = INTERVALS.filter((i) => !hasDoubleAccidental(Note.transpose(root, i.name)));
+  const interval = pick(usable, rng);
+  const noteOf = (i: (typeof INTERVALS)[number]) => pretty(Note.transpose(root, i.name));
+  // Both notes one after the other, then together.
+  const soundOf = (i: (typeof INTERVALS)[number]) => chordPhrase([root, Note.transpose(root, i.name)]);
+  const target = noteOf(interval);
+  const base = {
+    topicId: 'intervals' as const,
+    item: interval.label,
+    explanation: `A ${interval.label} is ${inSemitones(interval.semitones)}: ${root} → ${target}. ${interval.character}`,
+    sound: soundOf(interval),
+  };
+  const labels = INTERVALS.map((i) => i.label);
+  const roll = rng();
 
-    const explanation = `A ${interval.label} is ${interval.semitones} semitone${interval.semitones === 1 ? '' : 's'}: ${pretty(root)} → ${pretty(target)}.`;
-
-    const sound = notePhrase(root, target);
-
-    if (rng() < 0.5) {
-      // "What note is a minor 3rd above A?" Distractors are the other intervals from the same root,
-      // all with distinct semitone counts, so no distractor can be enharmonic to the answer.
-      const whyNot: Record<string, string> = {};
-      for (const other of INTERVALS) {
-        const note = Note.transpose(root, other.name);
-        if (other !== interval && !hasDoubleAccidental(note)) {
-          whyNot[pretty(note)] = `${pretty(note)} is a ${other.label} above ${pretty(root)} (${other.semitones} semitones), not a ${interval.label} (${interval.semitones}).`;
-        }
-      }
-      return {
-        topicId: 'intervals',
-        item: interval.label,
-        prompt: `Which note is a ${interval.label} above ${pretty(root)}?`,
-        answer: {
-          kind: 'choice',
-          options: buildOptions(pretty(target), Object.keys(whyNot), rng),
-          correct: pretty(target),
-          whyNot,
-        },
-        explanation,
-        sound,
-      };
-    }
+  // Name it from the notes.
+  if (roll < 0.2) {
     return {
-      topicId: 'intervals',
-      item: interval.label,
-      prompt: `What is the interval from ${pretty(root)} up to ${pretty(target)}?`,
+      ...base,
+      prompt: `What is the interval from ${root} up to ${target}?`,
       answer: {
         kind: 'choice',
-        options: buildOptions(
-          interval.label,
-          INTERVALS.map((i) => i.label),
-          rng,
-        ),
+        options: buildOptions(interval.label, labels, rng),
         correct: interval.label,
         whyNot: Object.fromEntries(
           INTERVALS.filter((i) => i !== interval).map((i) => [
             i.label,
-            `A ${i.label} is ${i.semitones} semitones, but ${pretty(root)} → ${pretty(target)} is ${interval.semitones}.`,
+            `A ${i.label} is ${inSemitones(i.semitones)}, but ${root} → ${target} is ${interval.semitones}.`,
           ]),
         ),
       },
-      explanation,
-      sound,
     };
   }
+
+  // Name the upper note. All options have distinct semitone counts, so none is an enharmonic twin of the answer.
+  if (roll < 0.4) {
+    const whyNot = Object.fromEntries(
+      usable
+        .filter((i) => i !== interval)
+        .map((i) => [
+          noteOf(i),
+          `${noteOf(i)} is a ${i.label} above ${root} (${inSemitones(i.semitones)}), not a ${interval.label} (${interval.semitones}).`,
+        ]),
+    );
+    return {
+      ...base,
+      prompt: `Which note is a ${interval.label} above ${root}?`,
+      answer: { kind: 'choice', options: buildOptions(target, Object.keys(whyNot), rng), correct: target, whyNot },
+    };
+  }
+
+  // Build it on the piano.
+  if (roll < 0.7) {
+    return {
+      ...base,
+      prompt: `Build a ${interval.label}: select ${root} and the note above it.`,
+      answer: {
+        kind: 'notes',
+        correct: [root, Note.transpose(root, interval.name)],
+        root,
+        name: `a ${interval.label}`,
+        family: 'interval',
+      },
+    };
+  }
+
+  // Recognise it by ear.
+  const options = buildOptions(interval.label, labels, rng).flatMap((label) => INTERVALS.filter((i) => i.label === label));
+  options.sort((a, b) => a.semitones - b.semitones);
+  return {
+    ...base,
+    prompt: 'Which interval do you hear?',
+    answer: {
+      kind: 'choice',
+      options: options.map((i) => i.label),
+      correct: interval.label,
+      whyNot: Object.fromEntries(
+        options
+          .filter((i) => i !== interval)
+          .map((i) => [
+            i.label,
+            `A ${i.label} is ${i.semitones < interval.semitones ? 'smaller' : 'bigger'}: ${inSemitones(i.semitones)}, but you heard ${interval.semitones}.`,
+          ]),
+      ),
+    },
+    listen: { options: options.map((i) => ({ label: i.label, sound: soundOf(i) })) },
+  };
 }
 
 function relativeKeyQuestion(rng: Rng): Question {

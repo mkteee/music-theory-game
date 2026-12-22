@@ -21,7 +21,7 @@ describe('generateQuestion', () => {
           if (q.listen) expect(Object.keys(whyNot).sort()).toEqual(options.filter((o) => o !== (q.answer.kind === 'choice' && q.answer.correct)).sort());
           expect(q.answer.options).toContain(q.answer.correct);
         } else {
-          expect(q.answer.correct.length).toBeGreaterThanOrEqual(3);
+          expect(q.answer.correct.length).toBeGreaterThanOrEqual(q.answer.family === 'interval' ? 2 : 3);
           // No duplicate pitch classes and no double sharps/flats in the answer key.
           expect(chromaSet(q.answer.correct).size).toBe(q.answer.correct.length);
           for (const note of q.answer.correct) expect(note).not.toMatch(/##|bb/);
@@ -172,5 +172,23 @@ describe('progressions', () => {
       }
     }
     expect([...formats].sort()).toEqual(['Dub stab', 'Which chords', 'Which progression', 'build']);
+  });
+});
+
+describe('intervals', () => {
+  it('are named, spelled, built and heard, and every interval comes up', () => {
+    const rng = seededRng(9);
+    const formats = new Set<string>();
+    const items = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      const q = generateQuestion('intervals', rng);
+      formats.add(q.prompt.split(' ').slice(0, 2).join(' '));
+      items.add(q.item);
+      // Root, upper note, both together.
+      expect(q.sound).toHaveLength(3);
+      expect(q.sound[2]).toEqual([q.sound[0]?.[0], q.sound[1]?.[0]]);
+    }
+    expect([...formats].sort()).toEqual(['Build a', 'What is', 'Which interval', 'Which note']);
+    expect(items.size).toBe(11);
   });
 });
