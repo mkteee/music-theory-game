@@ -31,6 +31,8 @@ export interface Progress {
   filters: Partial<Record<TopicId, QuestionFilter>>;
   /** Ids of the keys chosen for key focus. */
   focusKeys: readonly string[];
+  /** Local calendar day of the last finished daily review. */
+  lastReviewDay: string | null;
 }
 
 export function emptyProgress(): Progress {
@@ -48,6 +50,7 @@ export function emptyProgress(): Progress {
     lessonsSeen: [],
     filters: {},
     focusKeys: [],
+    lastReviewDay: null,
   };
 }
 
@@ -250,6 +253,7 @@ export function decodeProgress(raw: string): Progress | null {
     lessonsSeen,
     filters,
     focusKeys: Array.isArray(d.focusKeys) ? keysById(d.focusKeys).map((k) => k.id) : [],
+    lastReviewDay: isDay(d.lastReviewDay) ? d.lastReviewDay : null,
   };
 }
 

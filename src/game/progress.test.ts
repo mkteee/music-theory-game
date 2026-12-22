@@ -117,9 +117,9 @@ describe('item strengths', () => {
     expect(parseProgress(JSON.stringify({ ...emptyProgress(), filters })).filters).toEqual({ 'minor-scales': { root: ['F'] } });
   });
 
-  it('keeps all progress saved before items, lessons, filters and focus keys existed', () => {
+  it('keeps all progress saved before items, lessons, filters, focus keys and reviews existed', () => {
     const p = answer(true, 'D Dorian');
-    expect(parseProgress(JSON.stringify({ ...p, items: undefined, lessonsSeen: undefined, filters: undefined, focusKeys: undefined }))).toEqual({ ...p, items: {} });
+    expect(parseProgress(JSON.stringify({ ...p, items: undefined, lessonsSeen: undefined, filters: undefined, focusKeys: undefined, lastReviewDay: undefined }))).toEqual({ ...p, items: {} });
   });
 
   it('forgets items that are no longer asked, in their own topic only', () => {

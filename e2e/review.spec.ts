@@ -1,0 +1,57 @@
+import { expect, test, type Page } from '@playwright/test';
+import { recordNotes } from './audio';
+
+test.beforeEach(({ page }) => recordNotes(page));
+
+const quiz = (page: Page) => page.locator('section.quiz');
+
+async function answerAnything(page: Page) {
+  if ((await quiz(page).locator('.piano').count()) > 0) {
+    await quiz(page).getByRole('button', { name: 'C, octave 1', exact: true }).click();
+    await quiz(page).getByRole('button', { name: /^Check/ }).click();
+  } else await quiz(page).locator('.choice').first().click();
+}
+
+test('the daily review asks weak spots across topics and is done once a day', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-22T20:00:00') });
+  await page.goto('./');
+  const card = page.getByRole('button', { name: /^Daily review/ });
+  await expect(card).toBeDisabled();
+  await page.evaluate(() => {
+    const zero = { answered: 0, correct: 0, bestCombo: 0, dailyStreak: 0, bestDailyStreak: 0, lastPlayedDay: null };
+    const items = { 'minor-scales': { 'F minor': 0, 'A minor': 5 }, 'major-scales': { 'D major': 1 } };
+    localStorage.setItem('technotheory.progress.v1', JSON.stringify({ version: 1, xp: 0, ...zero, topics: {}, items }));
+  });
+  await page.reload();
+  await expect(card).toContainText('Not done today · 2 weak spots');
+
+  // Leaving halfway doesn't count.
+  await card.click();
+  await answerAnything(page);
+  await page.goBack();
+  await expect(card).toContainText('Not done today');
+
+  await card.click();
+  const prompts: string[] = [];
+  for (let i = 1; i <= 10; i++) {
+    await expect(quiz(page)).toContainText(`${i}/10 · Daily review`);
+    prompts.push((await quiz(page).locator('.prompt').textContent()) ?? '');
+    await answerAnything(page);
+    await quiz(page).getByRole('button', { name: /^(Next|Finish round)/ }).click();
+  }
+  expect(prompts.some((p) => p.includes('F minor'))).toBe(true);
+  expect(prompts.some((p) => p.includes('D major'))).toBe(true);
+
+  // Another one is possible right away.
+  await page.getByRole('button', { name: /^Play again/ }).click();
+  await expect(quiz(page)).toContainText('1/10 · Daily review');
+  await page.goBack();
+  await expect(card).toContainText('✓ Done for today');
+  await page.reload();
+  await expect(card).toContainText('✓ Done for today');
+
+  // The app stays in memory overnight and is reopened the next day.
+  await page.clock.setSystemTime(new Date('2026-12-23T08:00:00'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(card).toContainText('Not done today');
+});

@@ -223,6 +223,10 @@ textarea {
   color: var(--muted);
 }
 
+.topic-meta.done {
+  color: var(--good);
+}
+
 .progress {
   margin-top: 2.5rem;
   color: var(--muted);

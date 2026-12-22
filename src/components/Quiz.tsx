@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { play, setMuted } from '../audio/player';
 import { useMuted } from '../audio/useMuted';
 import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
+import { REVIEW_LENGTH } from '../game/review';
 import { nextInSession, sessionScope, sessionTitle, type Session } from '../game/session';
 import { mistakeFeedback } from '../theory/feedback';
 import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
@@ -11,7 +12,7 @@ import { ChoiceList } from './ChoiceList';
 import { Lesson } from './Lesson';
 import { NotePicker } from './NotePicker';
 
-const ROUND_LENGTH = 10;
+const ROUND_LENGTH = REVIEW_LENGTH;
 
 interface Props {
   session: Session;
@@ -30,7 +31,7 @@ interface Feedback {
 }
 
 export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) {
-  const [question, setQuestion] = useState(() => nextInSession(session, progress));
+  const [question, setQuestion] = useState(() => nextInSession(session, 0, progress));
   const scope = sessionScope(session);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -52,8 +53,10 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
       const correct = checkAnswer(question, response);
       play(question.sound);
       const newCombo = correct ? combo + 1 : 0;
-      const result = applyAnswer(progress, { topicId: question.topicId, item: question.item, correct, combo: newCombo, today: localDay(new Date()) });
-      onProgress(result.progress);
+      const today = localDay(new Date());
+      const result = applyAnswer(progress, { topicId: question.topicId, item: question.item, correct, combo: newCombo, today });
+      const reviewDone = session.kind === 'review' && index + 1 === ROUND_LENGTH;
+      onProgress(reviewDone ? { ...result.progress, lastReviewDay: today } : result.progress);
       setCombo(newCombo);
       setFeedback({
         correct,
@@ -67,7 +70,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
         bestCombo: Math.max(r.bestCombo, newCombo),
       }));
     },
-    [feedback, question, combo, progress, onProgress],
+    [feedback, question, combo, progress, onProgress, session, index],
   );
 
   const next = useCallback(() => {
@@ -76,7 +79,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
       return;
     }
     setIndex(index + 1);
-    setQuestion(nextInSession(session, progress, question));
+    setQuestion(nextInSession(session, index + 1, progress, question));
     setSelected(new Set());
     setPicked(null);
     setFeedback(null);

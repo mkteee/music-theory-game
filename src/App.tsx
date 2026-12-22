@@ -8,10 +8,12 @@ import { KeyPicker } from './components/KeyPicker';
 import { Lesson } from './components/Lesson';
 import { ProgressPanel } from './components/ProgressPanel';
 import { Quiz } from './components/Quiz';
+import { ReviewCard } from './components/ReviewCard';
 import { Settings } from './components/Settings';
 import { TopicGrid } from './components/TopicGrid';
 import { levelForXp, loadProgress, saveProgress, type Progress } from './game/progress';
 import { protectStorage } from './game/protectStorage';
+import { buildReview } from './game/review';
 import type { Session } from './game/session';
 import { mirrorTrainingState } from './reminder/trainingState';
 import { getTopic, type TopicId } from './theory/questions';
@@ -102,6 +104,10 @@ export function App() {
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (
           <>
+            <ReviewCard
+              progress={progress}
+              onStart={() => { startSession({ kind: 'review', questions: buildReview(progress) }); }}
+            />
             <FocusCard
               progress={progress}
               onStart={() => { startSession({ kind: 'focus', keys: progress.focusKeys }); }}
@@ -161,7 +167,11 @@ export function App() {
             session={screen.session}
             progress={progress}
             onProgress={setProgress}
-            onAgain={() => { setScreen({ ...screen, round: screen.round + 1 }); }}
+            onAgain={() => {
+              // A review is picked in advance, so another one needs new questions.
+              const session: Session = screen.session.kind === 'review' ? { kind: 'review', questions: buildReview(progress) } : screen.session;
+              setScreen({ name: 'quiz', session, round: screen.round + 1 });
+            }}
             onExit={goHome}
           />
         )}
