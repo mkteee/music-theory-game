@@ -92,6 +92,11 @@ Things to know:
 - If the run fails with "subscription has expired", repeat step 1 and update the secret.
 - The key pair comes from `node scripts/generate-push-key.mjs`. A new pair invalidates existing subscriptions.
 
+## Dependency updates and scanning
+
+- Dependabot opens grouped pull requests once a month (`.github/dependabot.yml`). `deploy.yml` runs all tests on them, and only merging deploys. The Node and pnpm versions in `package.json` and the workflow are updated by hand.
+- Dependabot alerts (known vulnerabilities) and push protection (blocks pushing secrets) are switches in the repo settings.
+
 ## Deploying
 
 The repo's `index.html` is the Vite *source* entry (it loads `/src/main.tsx`), so it can't be served as is. `pnpm build` compiles everything into `dist/`, and that folder is what gets hosted.

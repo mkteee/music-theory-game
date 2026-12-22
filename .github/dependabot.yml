@@ -1,0 +1,31 @@
+# Monthly pull requests with newer versions. deploy.yml tests them, and only merging deploys.
+version: 2
+updates:
+  - package-ecosystem: npm # also covers pnpm
+    directory: /
+    schedule:
+      interval: monthly
+    # Most malicious releases are found within days. Security updates don't wait for this.
+    cooldown:
+      default-days: 7
+    groups:
+      # Major versions come one by one, as they may need changes in the code.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 8 supports TypeScript below 6.1 only.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+      # Has to match the Node version pinned in package.json.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

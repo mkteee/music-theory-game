@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  # Pull requests run the build job with all its tests, but are never deployed.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 # Least privilege by default; the deploy job asks for what it needs.
@@ -10,9 +13,10 @@ permissions:
   contents: read
 
 # One deployment at a time; don't cancel one that's already running.
+# Pull requests get their own group, so they can't hold up or replace a waiting deployment.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -77,12 +81,14 @@ jobs:
             test-results
           retention-days: 7
 
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
