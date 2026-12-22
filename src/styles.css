@@ -524,6 +524,20 @@ textarea {
   touch-action: manipulation; /* no double-tap zoom while tapping keys */
 }
 
+.piano.fit {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .piano.fit .key.white {
+    font-size: 0.75rem;
+  }
+
+  .piano.fit .key.black {
+    font-size: 0.55rem;
+  }
+}
+
 .key {
   display: flex;
   flex-direction: column;

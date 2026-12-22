@@ -15,7 +15,8 @@ export type TopicId =
   | 'modes'
   | 'ear-training'
   | 'progressions'
-  | 'chords-by-ear';
+  | 'chords-by-ear'
+  | 'advanced-chords';
 
 export interface Topic {
   id: TopicId;
@@ -79,6 +80,12 @@ export const TOPICS: readonly Topic[] = [
     id: 'modes',
     title: 'Techno modes',
     description: 'Dorian and Phrygian: darker and deeper flavours of minor.',
+    unlockLevel: 5,
+  },
+  {
+    id: 'advanced-chords',
+    title: 'Advanced chords',
+    description: 'Sus, diminished, major 7, minor 11 and dominant 7: build and hear them.',
     unlockLevel: 5,
   },
   {
@@ -820,26 +827,33 @@ function chordsIntroduced<T extends { label: string }>(chords: readonly T[], str
   return chords.filter((c) => known.includes(c) || c === next);
 }
 
-function chordByEarQuestion(rng: Rng, { strengths = {}, filter = {} }: Scope): Question {
-  const chords = filter.type?.length ? allowed(EAR_CHORDS, filter.type, (c) => c.label) : chordsIntroduced(EAR_CHORDS, strengths);
-  const played = pick(chords, rng);
-  const root = pick(played.symbol === '' ? MAJOR_ROOTS : MINOR_ROOTS, rng);
+interface HeardChord {
+  label: string;
+  symbol: string;
+  recipe: string;
+  hint: string;
+}
+
+/** Hear a chord and tell it from the others in `chords`, all on the same root. */
+function hearChordQuestion(topicId: TopicId, chords: readonly HeardChord[], played: HeardChord, root: string, rng: Rng): Question {
   const octave = pick([-12, 0], rng);
   const notesOf = (symbol: string) => Chord.get(`${root}${symbol}`).notes;
   // One note at a time, then together: shows what is inside the chord.
   const soundOf = (symbol: string) => transpose(chordPhrase(notesOf(symbol)), octave);
   const sound = soundOf(played.symbol);
   const together = sound.at(-1) ?? [];
+  const labels = buildOptions(played.label, chords.map((c) => c.label), rng);
+  const options = chords.filter((c) => labels.includes(c.label));
   return {
-    topicId: 'chords-by-ear',
+    topicId,
     item: played.label,
     prompt: 'Which chord do you hear?',
     answer: {
       kind: 'choice',
-      options: chords.map((c) => c.label),
+      options: options.map((c) => c.label),
       correct: played.label,
       whyNot: Object.fromEntries(
-        chords
+        options
           .filter((c) => c !== played)
           .map((c) => [c.label, `${c.label} would be ${c.recipe}. You heard ${played.recipe}.`]),
       ),
@@ -848,8 +862,48 @@ function chordByEarQuestion(rng: Rng, { strengths = {}, filter = {} }: Scope): Q
     sound,
     listen: {
       prompt: [together, together],
-      options: chords.map((c) => ({ label: c.label, sound: soundOf(c.symbol) })),
+      options: options.map((c) => ({ label: c.label, sound: soundOf(c.symbol) })),
     },
+  };
+}
+
+/** Chosen chords, or the ones introduced so far. */
+const chordsToAsk = <T extends HeardChord>(all: readonly T[], { strengths = {}, filter = {} }: Scope) =>
+  filter.type?.length ? allowed(all, filter.type, (c) => c.label) : chordsIntroduced(all, strengths);
+
+function chordByEarQuestion(rng: Rng, scope: Scope): Question {
+  const chords = chordsToAsk(EAR_CHORDS, scope);
+  const played = pick(chords, rng);
+  return hearChordQuestion('chords-by-ear', chords, played, pick(played.symbol === '' ? MAJOR_ROOTS : MINOR_ROOTS, rng), rng);
+}
+
+// In the order they are introduced.
+export const ADVANCED_CHORDS = [
+  { label: 'Sus2', symbol: 'sus2', roots: MINOR_ROOTS, recipe: 'root, 2nd and 5th', hint: 'open and airy, neither dark nor bright, because the 3rd is missing' },
+  { label: 'Sus4', symbol: 'sus4', roots: MINOR_ROOTS, recipe: 'root, 4th and 5th', hint: 'open like sus2, but tense, as the 4th rubs against the 5th' },
+  { label: 'Diminished', symbol: 'dim', roots: DIM_ROOTS, recipe: 'root, ♭3 and ♭5', hint: 'dark and unstable, because of the tritone from root to ♭5' },
+  { label: 'Major 7', symbol: 'maj7', roots: MAJOR_ROOTS, recipe: 'root, 3rd, 5th and 7th', hint: 'bright and dreamy, with the 7th just below the octave' },
+  { label: 'Minor 11', symbol: 'm11', roots: MINOR_ROOTS, recipe: 'root, ♭3, 5th, ♭7, 9th and 11th', hint: 'wide and deep, a minor 9 with one more note on top' },
+  { label: 'Dominant 7', symbol: '7', roots: MAJOR_ROOTS, recipe: 'root, 3rd, 5th and ♭7', hint: 'bright but bluesy, a major chord with a ♭7 that wants to move on' },
+] as const;
+
+function advancedChordQuestion(rng: Rng, scope: Scope): Question {
+  const { filter = {} } = scope;
+  const chords = chordsToAsk(ADVANCED_CHORDS, scope);
+  const chord = pick(chords, rng);
+  const root = pickRoot(chord.roots, filter, rng);
+  if (pickFormat({ piano: 1, ear: chords.length > 1 ? 1 : 0 }, filter, rng) === 'ear') {
+    return hearChordQuestion('advanced-chords', chords, chord, root, rng);
+  }
+  const notes = Chord.get(`${root}${chord.symbol}`).notes;
+  const name = `${pretty(root)} ${chord.label.toLowerCase()}`;
+  return {
+    topicId: 'advanced-chords',
+    item: chord.label,
+    prompt: `Select the notes of ${name} (${pretty(root)}${chord.symbol}).`,
+    answer: { kind: 'notes', correct: notes, root, name, family: 'chord' },
+    explanation: `${pretty(root)}${chord.symbol} = ${prettyList(notes)}: ${chord.recipe}. It sounds ${chord.hint}.`,
+    sound: chordPhrase(notes),
   };
 }
 
@@ -864,6 +918,7 @@ const GENERATORS: Record<TopicId, (rng: Rng, scope: Scope) => Question> = {
   'ear-training': noteByEarQuestion,
   progressions: progressionQuestion,
   'chords-by-ear': chordByEarQuestion,
+  'advanced-chords': advancedChordQuestion,
 };
 
 export function generateQuestion(topicId: TopicId, rng: Rng = Math.random, scope: Scope = {}): Question {

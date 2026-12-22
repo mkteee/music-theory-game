@@ -15,7 +15,7 @@ describe('generateQuestion', () => {
         expect(q.explanation).not.toBe('');
         if (q.answer.kind === 'choice') {
           const { options, whyNot } = q.answer;
-          expect(options).toHaveLength(topic.id === 'chords-by-ear' ? 2 : 4);
+          expect(options).toHaveLength(['chords-by-ear', 'advanced-chords'].includes(topic.id) ? 2 : 4);
           expect(new Set(options).size).toBe(options.length);
           expect(q.listen?.options.map((o) => o.label) ?? options).toEqual(options);
           if (q.listen) expect(Object.keys(whyNot).sort()).toEqual(options.filter((o) => o !== (q.answer.kind === 'choice' && q.answer.correct)).sort());
@@ -223,5 +223,41 @@ describe('chords by ear', () => {
       expect(q.sound.at(-1)).toEqual(chord);
       expect(q.explanation).not.toMatch(/#|bb|𝄫/);
     }
+  });
+});
+
+describe('advanced chords', () => {
+  const shapes: Record<string, number[]> = {
+    Sus2: [0, 2, 7],
+    Sus4: [0, 5, 7],
+    Diminished: [0, 3, 6],
+    'Major 7': [0, 4, 7, 11],
+    'Minor 11': [0, 3, 7, 10, 14, 17],
+    'Dominant 7': [0, 4, 7, 10],
+  };
+  const all = Object.fromEntries(Object.keys(shapes).map((label) => [label, 5]));
+
+  it('builds and plays all six, spelled without double accidentals', () => {
+    const rng = seededRng(13);
+    const seen = new Set<string>();
+    for (let i = 0; i < 800; i++) {
+      const q = generateQuestion('advanced-chords', rng, { strengths: all });
+      const chord = q.sound.at(-1) ?? [];
+      expect(chord.map((n) => n - (chord[0] ?? 0))).toEqual(shapes[q.item]);
+      expect(q.explanation).not.toMatch(/#|♯♯|♭♭/);
+      if (q.answer.kind === 'choice') expect(q.answer.options).toHaveLength(4);
+      seen.add(`${q.item} ${q.answer.kind}`);
+    }
+    expect(seen.size).toBe(12);
+  });
+
+  it('starts with the sus chords and adds the others one at a time', () => {
+    const itemsWith = (strengths: Record<string, number>) => {
+      const rng = seededRng(1);
+      return [...new Set(Array.from({ length: 100 }, () => generateQuestion('advanced-chords', rng, { strengths }).item))].sort();
+    };
+    expect(itemsWith({})).toEqual(['Sus2', 'Sus4']);
+    expect(itemsWith({ Sus2: 5, Sus4: 5 })).toEqual(['Diminished', 'Sus2', 'Sus4']);
+    expect(itemsWith({ Sus2: 5, Sus4: 5, Diminished: 5 })).toEqual(['Diminished', 'Major 7', 'Sus2', 'Sus4']);
   });
 });

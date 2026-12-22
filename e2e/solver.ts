@@ -61,6 +61,9 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
   if ((m = /^Select the notes of (\S+) (major|minor|diminished) \(/.exec(prompt))) {
     return { kind: 'notes', chromas: chromas(Chord.get(ascii(m[1] ?? '') + (TRIAD_SYMBOLS[m[2] ?? ''] ?? '')).notes) };
   }
+  if ((m = /^Select the notes of \S+ (?:sus2|sus4|major 7|minor 11|dominant 7) \((\S+)\)\.$/.exec(prompt))) {
+    return { kind: 'notes', chromas: chromas(Chord.get(ascii(m[1] ?? '')).notes) };
+  }
   if ((m = /^Which of these is (\S+) (\w+)\?$/.exec(prompt))) {
     return choice(scaleNotes(m[1] ?? '', m[2] ?? '').map(pretty).join(' '));
   }
@@ -82,7 +85,19 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
     // The chord is struck twice.
     const struck = heard.slice(0, heard.length / 2);
     const shape = struck.map((n) => n - (struck[0] ?? 0)).join(' ');
-    return choice({ '0 3 7': 'Minor', '0 4 7': 'Major', '0 3 7 10': 'Minor 7', '0 3 7 10 14': 'Minor 9' }[shape] ?? shape);
+    const names: Record<string, string> = {
+      '0 3 7': 'Minor',
+      '0 4 7': 'Major',
+      '0 3 7 10': 'Minor 7',
+      '0 3 7 10 14': 'Minor 9',
+      '0 2 7': 'Sus2',
+      '0 5 7': 'Sus4',
+      '0 3 6': 'Diminished',
+      '0 4 7 11': 'Major 7',
+      '0 3 7 10 14 17': 'Minor 11',
+      '0 4 7 10': 'Dominant 7',
+    };
+    return choice(names[shape] ?? shape);
   }
   if (prompt === 'Which interval do you hear?') {
     const semis = (heard[1] ?? 0) - (heard[0] ?? 0);

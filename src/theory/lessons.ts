@@ -223,6 +223,28 @@ export const LESSONS: Readonly<Record<TopicId, readonly LessonStep[]>> = {
       examples: [chord('Am7', 'A minor 7'), chord('Am9', 'A minor 9')],
     },
   ],
+  'advanced-chords': [
+    {
+      title: 'Sus: no 3rd',
+      text: 'The 3rd makes a chord dark or bright. A sus chord swaps it for the 2nd or the 4th, so it is neither. That sounds open and a bit unresolved, which is great for stabs and pads that shouldn’t give away the mood.',
+      examples: [chord('Cm', 'C minor'), chord('Csus2', 'C sus2'), chord('Csus4', 'C sus4')],
+    },
+    {
+      title: 'Diminished: tension',
+      text: 'Take a minor chord and lower the 5th by a half step. Root and ♭5 are now a tritone apart, and the chord feels like it could fall over. Use it briefly, right before you return to your home chord.',
+      examples: [chord('Cm', 'C minor'), chord('Cdim', 'C diminished')],
+    },
+    {
+      title: 'Major 7 and dominant 7',
+      text: 'Both are a major chord plus one note. The 7th, a half step below the octave, makes it warm and dreamy, as in melodic techno. The ♭7 makes it bluesy and restless, which you hear more in house.',
+      examples: [chord('C', 'C major'), chord('Cmaj7', 'C major 7'), chord('C7', 'C dominant 7')],
+    },
+    {
+      title: 'Minor 11: deep and wide',
+      text: 'Minor 11 is a minor 9 with the 11th on top, which is the 4th an octave up. It is a classic dub techno sound. The quiz starts with sus2 and sus4, and the other chords join one at a time as you get better.',
+      examples: [chord('Cm9', 'C minor 9'), chord('Cm11', 'C minor 11')],
+    },
+  ],
   modes: [
     {
       title: 'Minor with one note changed',

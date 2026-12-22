@@ -1,5 +1,5 @@
 import { ROOT_OPTIONS, type FilterId, type QuestionFilter } from './filter';
-import { EAR_CHORDS, EAR_OCTAVES, generateQuestion, INTERVALS, numeralsOf, PROGRESSIONS, TRIAD_TYPES, type TopicId } from './questions';
+import { ADVANCED_CHORDS, EAR_CHORDS, EAR_OCTAVES, generateQuestion, INTERVALS, numeralsOf, PROGRESSIONS, TRIAD_TYPES, type TopicId } from './questions';
 import { seededRng } from './random';
 
 export interface FilterGroup {
@@ -88,6 +88,18 @@ export const FILTER_GROUPS: Partial<Record<TopicId, readonly FilterGroup[]>> = {
     { id: 'octave', label: 'Octave', options: EAR_OCTAVES.map(({ id, label }) => ({ id, label })) },
   ],
   'chords-by-ear': [{ id: 'type', label: 'Chord type', options: EAR_CHORDS.map((c) => ({ id: c.label, label: c.label })) }],
+  'advanced-chords': [
+    {
+      id: 'format',
+      label: 'Question type',
+      options: [
+        { id: 'piano', label: 'Build' },
+        { id: 'ear', label: 'By ear' },
+      ],
+    },
+    { id: 'type', label: 'Chord type', options: ADVANCED_CHORDS.map((c) => ({ id: c.label, label: c.label })) },
+    { ...ROOT, label: 'Root' },
+  ],
 };
 
 /** The group whose options are told apart in by-ear questions. */
@@ -95,6 +107,7 @@ const TOLD_APART: Partial<Record<TopicId, FilterId>> = {
   intervals: 'interval',
   progressions: 'loop',
   'chords-by-ear': 'type',
+  'advanced-chords': 'type',
 };
 
 /** Keeps only groups and options that exist, in their display order. For stored and imported filters. */

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const TOPICS = [
   'Minor scales', 'Major scales', 'Ear training', 'Intervals', 'Chord tones',
-  'Chords in a key', 'Techno progressions', 'Chords by ear', 'Techno modes', 'Relative keys',
+  'Chords in a key', 'Techno progressions', 'Chords by ear', 'Advanced chords', 'Techno modes', 'Relative keys',
 ];
 
 /** How the lit keys sit in the visible part of the piano. */

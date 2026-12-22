@@ -21,6 +21,9 @@ const CHORD_TYPES = [
   { symbol: 'aug', name: 'augmented' },
   { symbol: 'm7', name: 'minor 7' },
   { symbol: 'm9', name: 'minor 9' },
+  { symbol: 'm11', name: 'minor 11' },
+  { symbol: 'maj7', name: 'major 7' },
+  { symbol: '7', name: 'dominant 7' },
   { symbol: 'sus2', name: 'sus2' },
   { symbol: 'sus4', name: 'sus4' },
 ];

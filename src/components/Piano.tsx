@@ -29,7 +29,12 @@ const KEYS = Array.from({ length: KEYBOARD_SIZE }, (_, index) => {
   return { index, octave: Math.floor(index / 12), ...info };
 });
 
+/** Semitones a phone screen shows at the normal key size (nine white keys). */
+const PHONE_SPAN = 14;
+
 export function Piano({ label, keyClass, onPress, selected, disabled = false, focusKeys }: Props) {
+  // Wider than that, e.g. a minor 11: smaller keys show more than a cut-off chord would.
+  const fit = focusKeys !== undefined && Math.max(...focusKeys) - Math.min(...focusKeys) > PHONE_SPAN;
   const scroller = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -64,7 +69,7 @@ export function Piano({ label, keyClass, onPress, selected, disabled = false, fo
   return (
     // The keyboard is wider than a phone screen; it scrolls horizontally there.
     <div className="piano-scroll" ref={scroller}>
-      <div className="piano" role="group" aria-label={label}>
+      <div className={fit ? 'piano fit' : 'piano'} role="group" aria-label={label}>
         {KEYS.filter((k) => !k.black).map(renderKey)}
         {KEYS.filter((k) => k.black).map(renderKey)}
       </div>
