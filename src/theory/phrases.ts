@@ -39,8 +39,6 @@ export function progressionPhrase(chords: readonly (readonly string[])[]): Phras
   });
 }
 
-export const transpose = (phrase: Phrase, semitones: number): Phrase => phrase.map((step) => step.map((n) => n + semitones));
-
 export function notePhrase(...notes: string[]): Phrase {
   return ascending(notes).map((n) => [n]);
 }

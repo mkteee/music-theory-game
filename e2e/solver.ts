@@ -91,11 +91,7 @@ export function solve(prompt: string, options: string[], heard: number[] = []): 
     return choice(MODES[m[1] ?? ''] ?? '');
   }
   if (prompt === 'Which note do you hear?') {
-    return choice(['C', '', 'D', '', 'E', 'F', '', 'G', '', 'A', '', 'B'][(heard[0] ?? 0) % 12] ?? '');
-  }
-  if (prompt === 'Which scale do you hear?') {
-    const steps = heard.slice(1).map((n, i) => n - (heard[i] ?? 0)).join('');
-    return choice({ '2122122': 'Natural minor', '2122212': 'Dorian', '1222122': 'Phrygian' }[steps] ?? `unknown steps ${steps}`);
+    return choice(['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B'][(heard[0] ?? 0) % 12] ?? '');
   }
   if ((m = /^Dub stab: select the notes of \S+ minor \d \((\S+)\)\.$/.exec(prompt))) {
     return { kind: 'notes', chromas: chromas(Chord.get(ascii(m[1] ?? '')).notes) };

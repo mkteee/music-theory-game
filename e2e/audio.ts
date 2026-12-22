@@ -24,7 +24,6 @@ export async function notesOfQuestion(page: Page, prompt: string): Promise<numbe
   // Progressions: 4 chords, played twice each, with a bass note and 3 chord tones.
   const counts: Record<string, number> = {
     'Which note do you hear?': 1,
-    'Which scale do you hear?': 8,
     'Which progression do you hear?': 32,
   };
   const count = counts[prompt] ?? 0;

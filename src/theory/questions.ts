@@ -1,6 +1,6 @@
 import { Chord, Key, Note, Scale } from 'tonal';
-import { chromaOf, chromaSet, pretty, prettyList, sameChromas } from './notes';
-import { chordPhrase, notePhrase, progressionPhrase, scalePhrase, transpose, type Phrase } from './phrases';
+import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, sameChromas } from './notes';
+import { chordPhrase, midiOfKey, notePhrase, progressionPhrase, scalePhrase, type Phrase } from './phrases';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -39,7 +39,7 @@ export const TOPICS: readonly Topic[] = [
   {
     id: 'ear-training',
     title: 'Ear training',
-    description: 'Listen first: name a single note, or tell minor, Dorian and Phrygian apart.',
+    description: 'Hear a single note and name it, without a reference.',
     unlockLevel: 1,
   },
   {
@@ -567,53 +567,20 @@ function modeQuestion(rng: Rng): Question {
   };
 }
 
-const EAR_SCALES = [
-  { type: 'minor', label: 'Natural minor', name: 'natural minor', hint: 'the plain minor sound' },
-  { type: 'dorian', label: 'Dorian', name: 'Dorian', hint: 'the raised 6th makes the upper half brighter' },
-  { type: 'phrygian', label: 'Phrygian', name: 'Phrygian', hint: 'the second note is only a half step up, which sounds dark and tense' },
-] as const;
-
-function scaleByEarQuestion(rng: Rng): Question {
-  // Phrygian roots also work for minor and Dorian without double accidentals.
-  const root = pick(PHRYGIAN_ROOTS, rng);
-  const played = pick(EAR_SCALES, rng);
-  const notesOf = (type: string) => Scale.get(`${root} ${type}`).notes;
-  const notes = notesOf(played.type);
-  const octave = pick(EAR_OCTAVES, rng);
-  const soundOf = (type: string) => transpose(scalePhrase(notesOf(type)), octave);
-  const whyNot: Record<string, string> = {};
-  for (const other of EAR_SCALES) {
-    if (other === played) continue;
-    const differences = notesOf(other.type).flatMap((note, i) => {
-      const heard = notes[i] ?? '';
-      return note === heard ? [] : [`${pretty(note)} as its ${DEGREE_NAMES[i] ?? ''} note, but you heard ${pretty(heard)}`];
-    });
-    whyNot[other.label] = `${pretty(root)} ${other.name} would have ${differences.join(', and ')}.`;
-  }
-  return {
-    topicId: 'ear-training',
-    item: played.label,
-    prompt: 'Which scale do you hear?',
-    // Always in the same order, so you can concentrate on listening.
-    answer: { kind: 'choice', options: EAR_SCALES.map((s) => s.label), correct: played.label, whyNot },
-    explanation: `This was ${pretty(root)} ${played.name}: ${prettyList(notes)}. Listen for this: ${played.hint}.`,
-    sound: soundOf(played.type),
-    listen: { options: EAR_SCALES.map((s) => ({ label: s.label, sound: soundOf(s.type) })) },
-  };
-}
-
-/** Octave shifts from the middle one: the same note or scale should be recognised high and low. */
+/** Octave shifts from the middle one: the same note should be recognised high and low. */
 const EAR_OCTAVES = [-12, 0, 12] as const;
-const EAR_NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+/** All 12 keys. Black ones carry both names, as nothing tells them apart by ear. */
+const EAR_NOTES = PIANO_KEYS.map((key) => key.label.replace(' ', '/'));
 
 /** One note without any reference; its octave doesn't matter for the answer. */
 function noteByEarQuestion(rng: Rng): Question {
   const note = pick(EAR_NOTES, rng);
   const octave = pick(EAR_OCTAVES, rng);
-  const soundOf = (n: string) => transpose(notePhrase(n), octave);
-  const options = buildOptions(note, EAR_NOTES, rng).sort((a, b) => chromaOf(a) - chromaOf(b));
+  const keyOf = (n: string) => EAR_NOTES.indexOf(n);
+  const soundOf = (n: string): Phrase => [[midiOfKey(keyOf(n)) + octave]];
+  const options = buildOptions(note, EAR_NOTES, rng).sort((a, b) => keyOf(a) - keyOf(b));
   const compare = (option: string) => {
-    const distance = chromaOf(option) - chromaOf(note);
+    const distance = keyOf(option) - keyOf(note);
     const semitones = Math.abs(distance);
     return `You heard ${note}. ${option} is ${semitones} semitone${semitones === 1 ? '' : 's'} ${distance > 0 ? 'higher' : 'lower'}.`;
   };
@@ -627,14 +594,10 @@ function noteByEarQuestion(rng: Rng): Question {
       correct: note,
       whyNot: Object.fromEntries(options.filter((o) => o !== note).map((o) => [o, compare(o)])),
     },
-    explanation: `This was ${note}${4 + octave / 12}. Compare it with the other options to get its sound into your ear.`,
+    explanation: `This was ${note} in octave ${4 + octave / 12}. Compare it with the other options to get its sound into your ear.`,
     sound: soundOf(note),
     listen: { options: options.map((o) => ({ label: o, sound: soundOf(o) })) },
   };
-}
-
-function earTrainingQuestion(rng: Rng): Question {
-  return rng() < 0.5 ? noteByEarQuestion(rng) : scaleByEarQuestion(rng);
 }
 
 // Typical minor-key loops, as degrees (0 = i). All have four chords, so the length gives nothing away.
@@ -748,7 +711,7 @@ const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
   triads: triadQuestion,
   'chords-in-key': chordsInKeyQuestion,
   modes: modeQuestion,
-  'ear-training': earTrainingQuestion,
+  'ear-training': noteByEarQuestion,
   progressions: progressionQuestion,
 };
 

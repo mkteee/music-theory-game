@@ -107,6 +107,14 @@ describe('item strengths', () => {
     expect(parseProgress(JSON.stringify({ ...p, items: undefined }))).toEqual({ ...p, items: {} });
   });
 
+  it('forgets items that are no longer asked, in their own topic only', () => {
+    const items = { 'ear-training': { Dorian: 0, 'Note D': 0 }, modes: { Dorian: 1 } };
+    expect(parseProgress(JSON.stringify({ ...emptyProgress(), items })).items).toEqual({
+      'ear-training': { 'Note D': 0 },
+      modes: { Dorian: 1 },
+    });
+  });
+
   it('drops invalid entries only', () => {
     const items = { modes: { 'D Dorian': 2, a: 9, b: -1, c: 'x' }, unknown: { a: 1 }, triads: null };
     expect(parseProgress(JSON.stringify({ ...emptyProgress(), xp: 70, items }))).toEqual({

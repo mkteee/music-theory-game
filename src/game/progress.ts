@@ -166,6 +166,11 @@ export function badges(p: Progress): Badge[] {
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+/** Items that are no longer asked: without this they would stay listed as "needs work" forever. */
+const RETIRED_ITEMS: Partial<Record<TopicId, readonly string[]>> = {
+  'ear-training': ['Natural minor', 'Dorian', 'Phrygian'],
+};
+
 /** Validates exported or stored progress. Returns null if it isn't usable. */
 export function decodeProgress(raw: string): Progress | null {
   let data: unknown;
@@ -199,7 +204,8 @@ export function decodeProgress(raw: string): Progress | null {
       const strengths: unknown = (rawItems as Record<string, unknown>)[id];
       if (typeof strengths !== 'object' || strengths === null) continue;
       const valid = Object.entries(strengths).filter(
-        (entry): entry is [string, number] => entry[0].length <= 40 && isCount(entry[1]) && entry[1] <= MAX_STRENGTH,
+        (entry): entry is [string, number] =>
+          entry[0].length <= 40 && isCount(entry[1]) && entry[1] <= MAX_STRENGTH && !RETIRED_ITEMS[id]?.includes(entry[0]),
       );
       if (valid.length > 0) items[id] = Object.fromEntries(valid.slice(0, 200));
     }

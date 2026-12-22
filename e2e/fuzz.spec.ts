@@ -25,6 +25,8 @@ async function press(locator: ReturnType<Page['locator']>, useTouch: boolean) {
 
 for (const seed of [1, 2, 3]) {
   test(`random play-through, seed ${seed}`, async ({ page, isMobile }) => {
+    // 30 questions take a few seconds alone, but far longer when all tests share the machine.
+    test.setTimeout(90_000);
     await recordNotes(page);
     const random = rng(seed);
     const errors: string[] = [];
