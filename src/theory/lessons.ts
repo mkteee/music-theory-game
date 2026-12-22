@@ -1,5 +1,5 @@
 import { Chord, Note, Scale } from 'tonal';
-import { pretty, prettyList } from './notes';
+import { chromaOf, pretty, prettyList } from './notes';
 import { ascending, chordPhrase, keyOfMidi, midiOfKey, progressionPhrase, scalePhrase, type Phrase } from './phrases';
 import type { TopicId } from './questions';
 
@@ -10,6 +10,18 @@ export interface Example {
   caption: string;
   /** Piano keys to light up; the first one is the root. */
   keys: readonly number[];
+  sound: Phrase;
+  /** For progressions: the chords in order, lit one at a time. `keys` then covers all of them. */
+  chords?: readonly ProgressionChord[];
+}
+
+export interface ProgressionChord {
+  name: string;
+  /** Its notes, e.g. "F – A – C". */
+  caption: string;
+  keys: readonly number[];
+  /** The key that is the chord's root; not always the lowest one. */
+  root: number;
   sound: Phrase;
 }
 
@@ -43,13 +55,19 @@ function line(label: string, notes: string, caption = prettyList(notes.replace(/
 }
 
 function progression(label: string, symbols: string): Example {
-  const chords = symbols.split(' ').map((s) => Chord.get(s).notes);
-  const roots = chords.map(([root = '']) => root);
+  const chords = symbols.split(' ').map((symbol) => {
+    const { notes } = Chord.get(symbol);
+    const sound = progressionPhrase([notes]);
+    // The bass note lies below the visible piano, so only the chord itself can light up.
+    const keys = keysOf((sound[0] ?? []).slice(1));
+    return { name: pretty(symbol), caption: prettyList(notes), keys, root: chromaOf(notes[0] ?? ''), sound };
+  });
   return {
     label,
-    caption: symbols.split(' ').map(pretty).join(' – '),
-    keys: keysOf(roots.flatMap((r) => ascending([r]))),
-    sound: progressionPhrase(chords),
+    caption: chords.map((c) => c.name).join(' – '),
+    keys: [...new Set(chords.flatMap((c) => c.keys))],
+    sound: chords.flatMap((c) => c.sound),
+    chords,
   };
 }
 

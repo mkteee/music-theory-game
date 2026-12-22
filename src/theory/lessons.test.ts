@@ -1,6 +1,7 @@
+import { Chord } from 'tonal';
 import { describe, expect, it } from 'vitest';
 import { LESSONS } from './lessons';
-import { KEYBOARD_SIZE } from './notes';
+import { chromaOf, KEYBOARD_SIZE } from './notes';
 import { TOPICS } from './questions';
 
 describe('lessons', () => {
@@ -27,6 +28,22 @@ describe('lessons', () => {
       }
     });
   }
+
+  it('lights up exactly the notes that are heard', () => {
+    const visible = (step: readonly number[]) => step.map((midi) => midi - 60).filter((key) => key >= 0);
+    const sorted = (keys: Iterable<number>) => [...new Set(keys)].sort((a, b) => a - b);
+    for (const { keys, sound, chords, label } of Object.values(LESSONS).flat().flatMap((s) => s.examples)) {
+      expect(sorted(keys), label).toEqual(sorted(sound.flatMap(visible)));
+      chords?.forEach((chord, i) => {
+        // Each chord sounds twice.
+        for (const step of [sound[2 * i], sound[2 * i + 1]]) expect(sorted(visible(step ?? []))).toEqual(sorted(chord.keys));
+        const symbol = chord.name.replace('♯', '#').replace('♭', 'b');
+        expect(sorted(chord.keys.map((k) => k % 12)), symbol).toEqual(sorted(Chord.get(symbol).notes.map(chromaOf)));
+        expect(chord.root).toBe(chromaOf(Chord.get(symbol).tonic ?? ''));
+        expect(chord.keys).toContain(chord.root);
+      });
+    }
+  });
 
   it('shows the notes the texts talk about', () => {
     const captions = Object.fromEntries(
