@@ -7,6 +7,8 @@
   --muted: #9a9da6;
   --accent: #8fd3b6; /* the one accent: main action, current item */
   --select: #a9b8ff; /* keys: selected or sounding */
+  --level: #b79cff; /* level and XP */
+  --streak: #ffb35c;
   --good: #7ecb9c;
   --bad: #ec7f8b;
   color-scheme: dark;
@@ -171,6 +173,49 @@ textarea {
   font-size: 1.05rem;
 }
 
+/* Level ------------------------------------------------------------------- */
+
+.level-bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.level-badge {
+  color: var(--level);
+}
+
+.xp-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--surface-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.xp-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--level), var(--accent));
+  border-radius: 4px;
+  transition: width 0.4s ease-out;
+}
+
+.streak {
+  color: var(--muted);
+}
+
+.streak.on {
+  color: var(--streak);
+  font-weight: 600;
+}
+
+.streak:not(.on) [aria-hidden] {
+  filter: grayscale(1);
+}
+
 /* Topics & progress --------------------------------------------------------- */
 
 .topic-grid {
@@ -231,28 +276,6 @@ textarea {
   margin-top: 2.5rem;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.progress h2 {
-  font-size: 1rem;
-}
-
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-}
-
-.xp-bar {
-  height: 3px;
-  background: var(--surface-2);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.xp-bar > div {
-  height: 100%;
-  background: var(--muted);
 }
 
 .progress summary {
@@ -664,15 +687,15 @@ h3 {
 }
 
 .key-tile {
-  --level: var(--border);
+  --tile: var(--border);
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   min-height: 64px;
   padding: 0.6rem 0.7rem;
   text-align: left;
-  border-color: var(--level);
-  background: color-mix(in srgb, var(--level) 18%, var(--surface-2));
+  border-color: var(--tile);
+  background: color-mix(in srgb, var(--tile) 18%, var(--surface-2));
 }
 
 .key-tile span {
@@ -681,13 +704,13 @@ h3 {
 }
 
 .key-tile.level-weak {
-  --level: var(--bad);
+  --tile: var(--bad);
 }
 
 .key-tile.level-growing {
-  --level: #d9b26a;
+  --tile: #d9b26a;
 }
 
 .key-tile.level-solid {
-  --level: var(--good);
+  --tile: var(--good);
 }

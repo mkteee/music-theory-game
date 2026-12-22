@@ -5,6 +5,7 @@ import { FocusCard } from './components/FocusCard';
 import { Header } from './components/Header';
 import { KeyOverview } from './components/KeyOverview';
 import { KeyPicker } from './components/KeyPicker';
+import { LevelBar } from './components/LevelBar';
 import { Lesson } from './components/Lesson';
 import { ProgressPanel } from './components/ProgressPanel';
 import { Quiz } from './components/Quiz';
@@ -100,6 +101,7 @@ export function App() {
   return (
     <div className="app">
       <Header onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz' || screen.name === 'lesson'} />
+      {(screen.name === 'home' || screen.name === 'quiz') && <LevelBar progress={progress} />}
       <main>
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (

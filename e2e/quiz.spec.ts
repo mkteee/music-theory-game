@@ -140,13 +140,17 @@ test('wrong answers explain the mistake and still continue', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test('progress survives a reload', async ({ page }) => {
+test('progress shows at the top, grows during a round and survives a reload', async ({ page }) => {
   await page.goto('./');
+  await expect(page.locator('.level-bar')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /^Daily review/ })).toBeInViewport({ ratio: 1 });
   await startTopic(page, 'Minor scales');
+  await expect(page.locator('.level-bar')).toContainText('0/50 XP');
   await answerCorrectly(page);
+  await expect(page.locator('.level-bar')).toContainText('10/50 XP');
   await page.reload();
-  await expect(page.locator('.progress')).toContainText('10/50 XP');
-  await expect(page.locator('.progress')).toContainText('1 day');
+  await expect(page.locator('.level-bar')).toContainText('10/50 XP');
+  await expect(page.locator('.level-bar')).toContainText('1 day');
 });
 
 test('locked topics cannot be started on a fresh profile', async ({ page }) => {

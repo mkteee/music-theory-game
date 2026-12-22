@@ -39,8 +39,8 @@ test('progress can be exported and imported into a fresh install', async ({ page
   await expect(fresh.getByText('Progress imported.')).toBeVisible();
 
   await fresh.reload();
-  await expect(fresh.locator('.progress')).toContainText('Level 4');
-  await expect(fresh.locator('.progress')).toContainText('5 days');
+  await expect(fresh.locator('.level-bar')).toContainText('Level 4');
+  await expect(fresh.locator('.level-bar')).toContainText('5 days');
   await context.close();
 });
 
