@@ -94,7 +94,7 @@ Things to know:
 
 ## Dependency updates and scanning
 
-- Dependabot opens grouped pull requests once a month (`.github/dependabot.yml`). `deploy.yml` runs all tests on them, and only merging deploys. The Node and pnpm versions in `package.json` and the workflow are updated by hand.
+- Dependabot opens grouped pull requests every Monday (`.github/dependabot.yml`). `deploy.yml` runs all tests on them, and only merging deploys. The Node and pnpm versions in `package.json` and the workflow are updated by hand.
 - Dependabot alerts (known vulnerabilities) and push protection (blocks pushing secrets) are switches in the repo settings.
 
 ## Deploying
