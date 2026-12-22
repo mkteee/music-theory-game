@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { play, setMuted, STEP_SECONDS } from '../audio/player';
+import { play, setMuted } from '../audio/player';
+import { phraseTiming } from '../audio/timing';
 import { useMuted } from '../audio/useMuted';
 import { LESSONS, type Example } from '../theory/lessons';
 import { keyOfMidi, midiOfKey, type Phrase } from '../theory/phrases';
@@ -86,11 +87,15 @@ function Examples({ examples }: { examples: readonly Example[] }) {
   const follow = (sound: Phrase, onStep?: (step: number) => void) => {
     stopFollowing();
     play(sound);
+    const timing = phraseTiming(sound);
+    const last = timing.at(-1);
+    // The tail is barely audible towards its end: let go of the keys halfway through.
+    const end = last ? last.at + last.hold + last.release / 2 : 0;
     timers.current = [...sound, []].map((notes, i) =>
       window.setTimeout(() => {
         setSounding(new Set(notes.map(keyOfMidi)));
         if (i < sound.length) onStep?.(i);
-      }, i * STEP_SECONDS * 1000),
+      }, (timing[i]?.at ?? end) * 1000),
     );
   };
 

@@ -44,14 +44,14 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
   const muted = useMuted();
 
   useEffect(() => {
-    if (question.listen) play(question.listen.prompt ?? question.sound);
+    if (question.listen) play(question.listen.prompt ?? question.sound, true);
   }, [question]);
 
   const submit = useCallback(
     (response: UserResponse) => {
       if (feedback) return;
       const correct = checkAnswer(question, response);
-      play(question.sound);
+      play(question.sound, question.listen !== undefined);
       const newCombo = correct ? combo + 1 : 0;
       const today = localDay(new Date());
       const result = applyAnswer(progress, { topicId: question.topicId, item: question.item, correct, combo: newCombo, today });
@@ -166,7 +166,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
           className="listen"
           onClick={() => {
             if (muted) setMuted(false);
-            play(question.listen?.prompt ?? question.sound);
+            play(question.listen?.prompt ?? question.sound, true);
           }}
         >
           {muted ? 'Turn sound on and listen' : 'Listen again'}
@@ -225,7 +225,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
           {!muted && (
             <div className="row sounds">
               {(question.listen?.options ?? [{ label: 'it again', sound: question.sound }]).map(({ label, sound }) => (
-                <button type="button" key={label} onClick={() => { play(sound); }}>
+                <button type="button" key={label} onClick={() => { play(sound, question.listen !== undefined); }}>
                   Hear {label}
                 </button>
               ))}

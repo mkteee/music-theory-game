@@ -1,8 +1,7 @@
 import type { Phrase } from '../theory/phrases';
+import { phraseTiming, type StepTiming } from './timing';
 
 const STORAGE_KEY = 'technotheory.sound.v1';
-export const STEP_SECONDS = 0.32;
-const NOTE_SECONDS = 0.55;
 
 // Not in TypeScript's DOM types: so far only Safari has the Audio Session API.
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
@@ -71,8 +70,11 @@ export function releaseAudio(): void {
   setAudioSession('auto');
 }
 
-/** Plays a phrase, replacing whatever is still sounding. Does nothing while muted. */
-export function play(phrase: Phrase): void {
+/**
+ * Plays a phrase, replacing whatever is still sounding. Does nothing while muted.
+ * `identify`: see phraseTiming.
+ */
+export function play(phrase: Phrase, identify = false): void {
   unlockAudio();
   if (muted || !context) return;
   stop();
@@ -81,14 +83,16 @@ export function play(phrase: Phrase): void {
   bus.gain.value = 0.5;
   bus.connect(ctx.destination);
   const start = ctx.currentTime + 0.03;
-  const voices = phrase.flatMap((step, i) =>
-    step.map((midi) => pluck(ctx, bus, midi, start + i * STEP_SECONDS, 1 / Math.sqrt(step.length))),
-  );
+  const voices = phraseTiming(phrase, identify).flatMap((timing, i) => {
+    const step = phrase[i] ?? [];
+    return step.map((midi) => pluck(ctx, bus, midi, { ...timing, at: start + timing.at }, 1 / Math.sqrt(step.length)));
+  });
   playing = { bus, voices };
 }
 
-/** A short synth pluck: a sawtooth through a closing low-pass filter. */
-function pluck(ctx: AudioContext, out: AudioNode, midi: number, at: number, level: number): OscillatorNode {
+/** A synth pluck: a sawtooth through a closing low-pass filter. While held, it only fades slowly. */
+function pluck(ctx: AudioContext, out: AudioNode, midi: number, { at, hold, release }: StepTiming, level: number): OscillatorNode {
+  const end = at + hold + release;
   const osc = ctx.createOscillator();
   osc.type = 'sawtooth';
   const pitch = 440 * 2 ** ((midi - 69) / 12);
@@ -97,15 +101,16 @@ function pluck(ctx: AudioContext, out: AudioNode, midi: number, at: number, leve
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.setValueAtTime(Math.max(3200, pitch * 3), at);
-  filter.frequency.exponentialRampToValueAtTime(Math.max(700, pitch * 1.5), at + NOTE_SECONDS);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(700, pitch * 1.5), end);
 
   const envelope = ctx.createGain();
   envelope.gain.setValueAtTime(0, at);
   envelope.gain.linearRampToValueAtTime(0.5 * level, at + 0.01);
-  envelope.gain.exponentialRampToValueAtTime(0.001, at + NOTE_SECONDS);
+  if (hold > 0) envelope.gain.exponentialRampToValueAtTime(0.3 * level, at + hold);
+  envelope.gain.exponentialRampToValueAtTime(0.001, end);
 
   osc.connect(filter).connect(envelope).connect(out);
   osc.start(at);
-  osc.stop(at + NOTE_SECONDS);
+  osc.stop(end);
   return osc;
 }
