@@ -1,4 +1,6 @@
 import { MAX_STRENGTH, type Strengths } from '../theory/strength';
+import { daysBetween, localDay } from './days';
+import { decodeMemories, memoryAfter, type Memories } from './memory';
 import { strengthAfter } from './repetition';
 import type { QuestionFilter } from '../theory/filter';
 import { cleanFilter, isFiltered } from '../theory/filterGroups';
@@ -25,6 +27,8 @@ export interface Progress {
   topics: Partial<Record<TopicId, TopicStats>>;
   /** Per topic, how well each scale, chord … is known (see repetition.ts). */
   items: Partial<Record<TopicId, Strengths>>;
+  /** For the same items, how long they will be remembered (see memory.ts). */
+  memory: Memories;
   /** Topics whose lesson was opened; it only opens by itself the first time. */
   lessonsSeen: readonly TopicId[];
   /** Per topic, the last choice on its Customize screen. */
@@ -47,6 +51,7 @@ export function emptyProgress(): Progress {
     lastPlayedDay: null,
     topics: {},
     items: {},
+    memory: {},
     lessonsSeen: [],
     filters: {},
     focusKeys: [],
@@ -79,17 +84,6 @@ export function xpForAnswer(correct: boolean, combo: number): number {
 // Days and streaks
 // ---------------------------------------------------------------------------
 
-export function localDay(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function daysBetween(fromDay: string, toDay: string): number {
-  return Math.round((Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000);
-}
-
 /** The streak as it stands today: it is lost once a full day was skipped. */
 export function currentDailyStreak(progress: Progress, today: string): number {
   if (progress.lastPlayedDay === null) return 0;
@@ -119,6 +113,7 @@ export function applyAnswer(progress: Progress, event: AnswerEvent): AnswerResul
   const xpGained = xpForAnswer(event.correct, event.combo);
   const topic = progress.topics[event.topicId] ?? { answered: 0, correct: 0 };
   const items = progress.items[event.topicId] ?? {};
+  const memory = progress.memory[event.topicId] ?? {};
 
   let dailyStreak: number;
   if (progress.lastPlayedDay === null) dailyStreak = 1;
@@ -146,6 +141,10 @@ export function applyAnswer(progress: Progress, event: AnswerEvent): AnswerResul
     items: {
       ...progress.items,
       [event.topicId]: { ...items, [event.item]: strengthAfter(items[event.item], event.correct) },
+    },
+    memory: {
+      ...progress.memory,
+      [event.topicId]: { ...memory, [event.item]: memoryAfter(memory[event.item], event.correct, event.today) },
     },
   };
   return { progress: next, xpGained, leveledUp: levelForXp(next.xp) > levelForXp(progress.xp) };
@@ -188,7 +187,7 @@ const RETIRED_ITEMS: Partial<Record<TopicId, readonly string[]>> = {
 };
 
 /** Validates exported or stored progress. Returns null if it isn't usable. */
-export function decodeProgress(raw: string): Progress | null {
+export function decodeProgress(raw: string, today = localDay(new Date())): Progress | null {
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -250,6 +249,7 @@ export function decodeProgress(raw: string): Progress | null {
     lastPlayedDay: d.lastPlayedDay,
     topics,
     items,
+    memory: decodeMemories(d.memory, items, today),
     lessonsSeen,
     filters,
     focusKeys: Array.isArray(d.focusKeys) ? keysById(d.focusKeys).map((k) => k.id) : [],
@@ -257,8 +257,8 @@ export function decodeProgress(raw: string): Progress | null {
   };
 }
 
-export function parseProgress(raw: string | null): Progress {
-  return (raw === null ? null : decodeProgress(raw)) ?? emptyProgress();
+export function parseProgress(raw: string | null, today?: string): Progress {
+  return (raw === null ? null : decodeProgress(raw, today)) ?? emptyProgress();
 }
 
 export function loadProgress(storage: Pick<Storage, 'getItem'>): Progress {

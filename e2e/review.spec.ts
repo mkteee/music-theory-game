@@ -12,20 +12,21 @@ async function answerAnything(page: Page) {
   } else await quiz(page).locator('.choice').first().click();
 }
 
-test('the daily review asks weak spots across topics and is done once a day', async ({ page }) => {
+test('the daily review asks what is due across topics and is done once a day', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-22T20:00:00') });
   await page.goto('./');
   const card = page.getByRole('button', { name: /^Daily review/ });
   await expect(card).toBeDisabled();
   await page.evaluate(() => {
     const zero = { answered: 0, correct: 0, bestCombo: 0, dailyStreak: 0, bestDailyStreak: 0, lastPlayedDay: null };
-    const items = { 'minor-scales': { 'F minor': 0, 'A minor': 5 }, 'major-scales': { 'D major': 1 } };
+    const items = { 'minor-scales': { 'F minor': 0, 'A minor': 5 }, 'major-scales': { 'D major': 0 } };
     localStorage.setItem('technotheory.progress.v1', JSON.stringify({ version: 1, xp: 0, ...zero, topics: {}, items }));
   });
   await page.reload();
-  await expect(card).toContainText('Not done today · 2 weak spots');
+  // Saved before items had dates: only the missed ones are due right away.
+  await expect(card).toContainText('Not done today · 2 due');
 
-  // Leaving halfway doesn't count.
+  // Leaving halfway doesn't count. (Both stay weak even if the first guess happens to be right.)
   await card.click();
   await answerAnything(page);
   await page.goBack();
@@ -54,4 +55,26 @@ test('the daily review asks weak spots across topics and is done once a day', as
   await page.clock.setSystemTime(new Date('2026-12-23T08:00:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(card).toContainText('Not done today');
+});
+
+test('known items come back when they are due', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-22T20:00:00') });
+  await page.goto('./');
+  await page.evaluate(() => {
+    const zero = { answered: 0, correct: 0, bestCombo: 0, dailyStreak: 0, bestDailyStreak: 0, lastPlayedDay: null };
+    const items = { 'minor-scales': { 'F minor': 5, 'A minor': 5 } };
+    const memory = {
+      'minor-scales': {
+        'F minor': { stability: 10, difficulty: 5, last: '2026-12-14' },
+        'A minor': { stability: 60, difficulty: 5, last: '2026-12-14' },
+      },
+    };
+    localStorage.setItem('technotheory.progress.v1', JSON.stringify({ version: 1, xp: 0, ...zero, topics: {}, items, memory }));
+  });
+  await page.reload();
+  const card = page.getByRole('button', { name: /^Daily review/ });
+  await expect(card).toContainText('Not done today · nothing due');
+  await page.clock.setSystemTime(new Date('2026-12-24T08:00:00'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(card).toContainText('Not done today · 1 due');
 });

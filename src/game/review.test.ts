@@ -2,15 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { generateQuestion, TOPICS } from '../theory/questions';
 import { seededRng } from '../theory/random';
 import { emptyProgress, xpForLevel, type Progress } from './progress';
-import { buildReview, countWeakSpots, REVIEW_LENGTH } from './review';
+import { decodeMemories, type Memory } from './memory';
+import { buildReview, countDue, REVIEW_LENGTH } from './review';
 
-const progressWith = (items: Progress['items'], level = 5): Progress => ({ ...emptyProgress(), xp: xpForLevel(level), items });
-const asked = (progress: Progress, seed = 1) => buildReview(progress, seededRng(seed)).map((q) => `${q.topicId}: ${q.item}`);
+const TODAY = '2026-12-22';
+const progressWith = (items: Progress['items'], level = 5): Progress => ({
+  ...emptyProgress(),
+  xp: xpForLevel(level),
+  items,
+  memory: decodeMemories({}, items, TODAY),
+});
+const asked = (progress: Progress, seed = 1) => buildReview(progress, TODAY, seededRng(seed)).map((q) => `${q.topicId}: ${q.item}`);
 
 describe('daily review', () => {
   it('asks every weak spot of all topics once, and fills up from those topics', () => {
     const p = progressWith({ 'minor-scales': { 'F minor': 0, 'A minor': 5 }, modes: { 'D Dorian': 1 }, triads: { 'D♯ diminished': 0 } });
-    expect(countWeakSpots(p)).toBe(3);
+    expect(countDue(p, TODAY)).toBe(3);
     const items = asked(p);
     expect(items).toHaveLength(REVIEW_LENGTH);
     expect(new Set(items).size).toBe(REVIEW_LENGTH);
@@ -18,10 +25,39 @@ describe('daily review', () => {
     expect(items.every((i) => /^(minor-scales|modes|triads):/.test(i))).toBe(true);
   });
 
-  it('takes just missed ones first when there are more than ten', () => {
+  it('takes the most overdue ones first, compared to their interval', () => {
+    const roots = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
+    // All were last seen 20 days ago, but the first two have only just become due.
+    const scales = Object.fromEntries(roots.map((r): [string, number] => [`${r} minor`, 5]));
+    const memory = Object.fromEntries(
+      roots.map((r, i): [string, Memory] => [`${r} minor`, { stability: i < 2 ? 20 : 5, difficulty: 5, last: '2026-12-02' }]),
+    );
+    const p: Progress = { ...progressWith({ 'minor-scales': scales }), memory: { 'minor-scales': memory } };
+    expect(countDue(p, TODAY)).toBe(12);
+    expect(asked(p).sort()).toEqual(roots.slice(2).map((r) => `minor-scales: ${r} minor`).sort());
+  });
+
+  it('asks solid items once they are due, and tops up with weak ones that are not', () => {
+    const p: Progress = {
+      ...progressWith({ modes: { 'D Dorian': 5, 'E Phrygian': 0, 'G Mixolydian': 5 } }),
+      memory: {
+        modes: {
+          'D Dorian': { stability: 10, difficulty: 5, last: '2026-12-12' },
+          'E Phrygian': { stability: 1, difficulty: 5, last: TODAY },
+          'G Mixolydian': { stability: 10, difficulty: 5, last: '2026-12-13' },
+        },
+      },
+    };
+    expect(countDue(p, TODAY)).toBe(1);
+    expect(countDue(p, '2026-12-23')).toBe(3);
+    expect(asked(p)).toEqual(expect.arrayContaining(['modes: D Dorian', 'modes: E Phrygian']));
+  });
+
+  it('fills up with just missed ones first when nothing is due', () => {
     const roots = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
     const scales = Object.fromEntries(roots.map((r, i) => [`${r} minor`, i < 8 ? 0 : 1]));
-    const items = asked(progressWith({ 'minor-scales': scales }));
+    const memory = Object.fromEntries(Object.keys(scales).map((item): [string, Memory] => [item, { stability: 1, difficulty: 5, last: TODAY }]));
+    const items = asked({ ...progressWith({ 'minor-scales': scales }), memory: { 'minor-scales': memory } });
     expect(items).toHaveLength(REVIEW_LENGTH);
     for (const r of roots.slice(0, 8)) expect(items).toContain(`minor-scales: ${r} minor`);
   });
@@ -35,7 +71,7 @@ describe('daily review', () => {
   });
 
   it('has nothing to review before the first training', () => {
-    expect(buildReview(emptyProgress())).toEqual([]);
+    expect(buildReview(emptyProgress(), TODAY)).toEqual([]);
   });
 
   it('repeats items if a topic has too few of them', () => {

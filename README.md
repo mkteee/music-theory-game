@@ -51,7 +51,14 @@ The source is `assets/icon.svg`. After changing it, run `scripts/render-icons.mj
 
 ## Smart repetition
 
-Every question practises one item, such as D minor. The app stores a strength from 0 to 5 per item, and missed items are asked up to 16 times as often as solid ones (`src/game/repetition.ts`). Topic cards list what still needs work. Item names are stored with the progress, so renaming them loses their strength.
+Every question practises one item, such as D minor. The app stores a strength from 0 to 5 per item, and topic rounds ask missed items up to 16 times as often as solid ones (`src/game/repetition.ts`). Topic cards list what still needs work. Item names are stored with the progress, so renaming them loses their strength.
+
+The daily review uses spaced repetition instead (`src/game/memory.ts`). [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm), through `ts-fsrs`, estimates per item how long it will be remembered, and it is due again when the chance of knowing it drops to 90%. The intervals grow with every review that goes well.
+
+- Every answer counts, also from topic rounds, but only the first correct one of a day.
+- Items only asked by ear come back after 7 days at the latest, topics that partly train the ear after 14.
+- Overdue items slowly lose strength in the key overview.
+- Progress from before this has no dates. It gets estimated ones on loading, spread over the next weeks.
 
 ## Sound
 

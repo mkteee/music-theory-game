@@ -12,6 +12,7 @@ import { Quiz } from './components/Quiz';
 import { ReviewCard } from './components/ReviewCard';
 import { Settings } from './components/Settings';
 import { TopicGrid } from './components/TopicGrid';
+import { localDay } from './game/days';
 import { levelForXp, loadProgress, saveProgress, type Progress } from './game/progress';
 import { protectStorage } from './game/protectStorage';
 import { buildReview } from './game/review';
@@ -108,7 +109,7 @@ export function App() {
           <>
             <ReviewCard
               progress={progress}
-              onStart={() => { startSession({ kind: 'review', questions: buildReview(progress) }); }}
+              onStart={() => { startSession({ kind: 'review', questions: buildReview(progress, localDay(new Date())) }); }}
             />
             <FocusCard
               progress={progress}
@@ -171,7 +172,7 @@ export function App() {
             onProgress={setProgress}
             onAgain={() => {
               // A review is picked in advance, so another one needs new questions.
-              const session: Session = screen.session.kind === 'review' ? { kind: 'review', questions: buildReview(progress) } : screen.session;
+              const session: Session = screen.session.kind === 'review' ? { kind: 'review', questions: buildReview(progress, localDay(new Date())) } : screen.session;
               setScreen({ name: 'quiz', session, round: screen.round + 1 });
             }}
             onExit={goHome}

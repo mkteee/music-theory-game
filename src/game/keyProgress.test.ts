@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { keysById, type MusicKey } from '../theory/keys';
 import { seededRng } from '../theory/random';
+import { addDays } from './days';
 import { nextFocusQuestion } from './keyFocus';
-import { keyLevel } from './keyProgress';
+import { keyLevel as levelOf } from './keyProgress';
+import { decodeMemories } from './memory';
 import { applyAnswer, emptyProgress, xpForLevel, type Progress } from './progress';
 
 const key = (id: string): MusicKey => {
@@ -10,6 +12,9 @@ const key = (id: string): MusicKey => {
   if (!found) throw new Error(`No key ${id}`);
   return found;
 };
+
+const TODAY = '2026-12-22';
+const keyLevel = (k: MusicKey, items: Progress['items']) => levelOf(k, { items, memory: decodeMemories({}, items, TODAY) }, TODAY);
 
 describe('progress per key', () => {
   it('counts training from before the overview existed, in its own key only', () => {
@@ -42,7 +47,22 @@ describe('progress per key', () => {
         const { topicId, item } = nextFocusQuestion([k.id], p, undefined, rng);
         p = applyAnswer(p, { topicId, item, correct: true, combo: 1, today: '2026-12-22' }).progress;
       }
-      expect(keyLevel(k, p.items), k.id).toBe('solid');
+      expect(levelOf(k, p, TODAY), k.id).toBe('solid');
     }
+  });
+
+  it('fades slowly when a key is left alone', () => {
+    const memory = { 'F minor': { stability: 20, difficulty: 5, last: TODAY } };
+    const solid = { 'F minor': 5 };
+    const known = {
+      items: { 'minor-scales': solid, triads: solid, 'chords-in-key': solid, progressions: solid },
+      memory: { 'minor-scales': memory, triads: memory, 'chords-in-key': memory, progressions: memory },
+    };
+    const after = (days: number) => levelOf(key('F minor'), known, addDays(TODAY, days));
+    expect(after(20)).toBe('solid'); // due, but not faded yet
+    expect(after(60)).toBe('solid');
+    expect(after(61)).toBe('growing');
+    expect(after(140)).toBe('growing');
+    expect(after(141)).toBe('weak');
   });
 });

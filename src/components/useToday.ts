@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { localDay } from '../game/progress';
+import { localDay } from '../game/days';
 
 function subscribe(onChange: () => void) {
   document.addEventListener('visibilitychange', onChange);

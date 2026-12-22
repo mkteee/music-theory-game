@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { play, setMuted } from '../audio/player';
 import { useMuted } from '../audio/useMuted';
-import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
+import { localDay } from '../game/days';
+import { applyAnswer, levelForXp, type Progress } from '../game/progress';
 import { REVIEW_LENGTH } from '../game/review';
 import { nextInSession, sessionScope, sessionTitle, type Session } from '../game/session';
 import { mistakeFeedback } from '../theory/feedback';

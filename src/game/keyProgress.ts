@@ -1,8 +1,9 @@
 import type { MusicKey } from '../theory/keys';
 import { pretty } from '../theory/notes';
 import { triadItem, triadsOf, type TopicId } from '../theory/questions';
-import { MAX_STRENGTH, type Strengths } from '../theory/strength';
+import { MAX_STRENGTH } from '../theory/strength';
 import { topicsInKey } from './keyFocus';
+import { fading } from './memory';
 import type { Progress } from './progress';
 
 export type KeyLevel = 'new' | 'weak' | 'growing' | 'solid';
@@ -15,14 +16,24 @@ function itemsOfKey(topicId: TopicId, { root, mode }: MusicKey): string[] {
   return [name];
 }
 
-function averageStrength(strengths: Strengths, items: readonly string[]): number | null {
-  const known = items.flatMap((item) => strengths[item] ?? []);
+type Known = Pick<Progress, 'items' | 'memory'>;
+
+/** The strength, less what faded since the item was due. Down to 1 at most: 0 is for mistakes. */
+function strengthToday(topicId: TopicId, item: string, { items, memory }: Known, today: string): number | undefined {
+  const strength = items[topicId]?.[item];
+  const remembered = memory[topicId]?.[item];
+  if (strength === undefined || !remembered) return strength;
+  return Math.max(strength - fading(topicId, item, remembered, today), Math.min(strength, 1));
+}
+
+function averageStrength(topicId: TopicId, key: MusicKey, progress: Known, today: string): number | null {
+  const known = itemsOfKey(topicId, key).flatMap((item) => strengthToday(topicId, item, progress, today) ?? []);
   return known.length > 0 ? known.reduce((a, b) => a + b, 0) / known.length : null;
 }
 
 /** How well a key is known: the average over its topics. Solid takes every topic, not just the scale. */
-export function keyLevel(key: MusicKey, items: Progress['items']): KeyLevel {
-  const topics = topicsInKey(key.mode).map((id) => ({ id, strength: averageStrength(items[id] ?? {}, itemsOfKey(id, key)) }));
+export function keyLevel(key: MusicKey, progress: Known, today: string): KeyLevel {
+  const topics = topicsInKey(key.mode).map((id) => ({ id, strength: averageStrength(id, key, progress, today) }));
   // Triads are shared between keys, so knowing some of them doesn't mean this key was trained.
   if (topics.every(({ id, strength }) => id === 'triads' || strength === null)) return 'new';
   const trained = topics.flatMap(({ strength }) => strength ?? []);

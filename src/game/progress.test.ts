@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOPICS, type TopicId } from '../theory/questions';
+import type { Memory } from './memory';
 import {
   applyAnswer,
   badges,
@@ -119,7 +120,7 @@ describe('item strengths', () => {
 
   it('keeps all progress saved before items, lessons, filters, focus keys and reviews existed', () => {
     const p = answer(true, 'D Dorian');
-    expect(parseProgress(JSON.stringify({ ...p, items: undefined, lessonsSeen: undefined, filters: undefined, focusKeys: undefined, lastReviewDay: undefined }))).toEqual({ ...p, items: {} });
+    expect(parseProgress(JSON.stringify({ ...p, items: undefined, lessonsSeen: undefined, filters: undefined, focusKeys: undefined, lastReviewDay: undefined }))).toEqual({ ...p, items: {}, memory: {} });
   });
 
   it('forgets items that are no longer asked, in their own topic only', () => {
@@ -136,6 +137,7 @@ describe('item strengths', () => {
       ...emptyProgress(),
       xp: 70,
       items: { modes: { 'D Dorian': 2 } },
+      memory: { modes: { 'D Dorian': expect.anything() as Memory } },
     });
   });
 });
