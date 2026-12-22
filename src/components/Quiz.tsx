@@ -119,7 +119,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         <p>
           +{round.xp} XP · best combo {round.bestCombo}× · level {levelForXp(progress.xp)}
         </p>
-        <p className="muted">{round.correct === ROUND_LENGTH ? 'Flawless set. 🏆' : round.correct >= 7 ? 'Solid set.' : 'Keep digging, it sticks with repetition.'}</p>
+        <p className="muted">{round.correct === ROUND_LENGTH ? 'Flawless set.' : round.correct >= 7 ? 'Solid set.' : 'Keep digging, it sticks with repetition.'}</p>
         <div className="row">
           {/* Focused so Enter keeps working as "continue" on the summary too. */}
           <button type="button" className="primary" onClick={onAgain} autoFocus>
@@ -148,7 +148,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         <span className="muted">
           {index + 1}/{ROUND_LENGTH} · {topic.title}
         </span>
-        <span className={combo >= 3 ? 'combo hot' : 'combo'}>{combo}× combo</span>
+        <span className={combo >= 3 ? 'combo on' : 'combo'}>{combo}× combo</span>
       </div>
       <div className="round-bar">
         <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
@@ -165,7 +165,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
             play(question.sound);
           }}
         >
-          {muted ? '🔇 Turn sound on and listen' : '🔊 Listen again'}
+          {muted ? 'Turn sound on and listen' : 'Listen again'}
         </button>
       )}
 
@@ -204,8 +204,9 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
 
       {feedback && (
         <div className={feedback.correct ? 'feedback good' : 'feedback bad'} role="status">
-          <strong>{feedback.correct ? `Correct! +${feedback.xpGained} XP` : 'Not quite.'}</strong>
-          {feedback.leveledUp && <span className="levelup">LEVEL UP → {levelForXp(progress.xp)}</span>}
+          <strong>{feedback.correct ? 'Correct' : 'Not quite'}</strong>
+          {feedback.correct && <span className="muted xp">+{feedback.xpGained} XP</span>}
+          {feedback.leveledUp && <span className="muted xp">Level {levelForXp(progress.xp)} reached</span>}
           {feedback.mistakes.length > 0 && (
             <ul className="mistakes">
               {feedback.mistakes.map((line) => (

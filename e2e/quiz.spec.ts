@@ -73,7 +73,7 @@ async function answerCorrectly(page: Page) {
     }
     await quiz(page).getByRole('button', { name: /^Check/ }).click();
   }
-  await expect(quiz(page).locator('.feedback.good'), `expected "Correct!" for: ${prompt}`).toBeVisible();
+  await expect(quiz(page).locator('.feedback.good'), `expected "Correct" for: ${prompt}`).toBeVisible();
   await forgetNotes(page);
   return prompt;
 }
@@ -107,7 +107,7 @@ for (const topic of TOPICS) {
     await page.keyboard.press('Enter');
     await expect(counter(page)).toContainText(`1/${ROUND}`);
     await quiz(page).getByRole('button', { name: '← Topics' }).click();
-    await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -142,8 +142,8 @@ test('progress survives a reload', async ({ page }) => {
   await startTopic(page, 'Minor scales');
   await answerCorrectly(page);
   await page.reload();
-  await expect(page.locator('.header')).toContainText('10/50 XP');
-  await expect(page.locator('.header')).toContainText('1 day');
+  await expect(page.locator('.progress')).toContainText('10/50 XP');
+  await expect(page.locator('.progress')).toContainText('1 day');
 });
 
 test('locked topics cannot be started on a fresh profile', async ({ page }) => {
@@ -164,7 +164,7 @@ test('browser back returns from a quiz to the topic list', async ({ page }) => {
   await startTopic(page, 'Minor scales');
   await expect(quiz(page)).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -258,7 +258,7 @@ test('a lesson opens on the first visit only, and can be reopened any time', asy
   await expect(lesson).toContainText('Lesson 1/4');
 
   await forgetNotes(page);
-  await lesson.getByRole('button', { name: '▶ A minor' }).click();
+  await lesson.getByRole('button', { name: /^▶.* A minor$/ }).click();
   expect(await heardNotes(page)).toEqual([69, 71, 72, 74, 76, 77, 79, 81]);
   await expect(lesson.locator('.key.lit')).toHaveCount(8);
   await expect(lesson.locator('.key.sounding')).toHaveCount(1);
@@ -284,7 +284,7 @@ test('a lesson opens on the first visit only, and can be reopened any time', asy
   await page.getByRole('button', { name: 'Open lesson: Minor scales' }).click();
   await expect(lesson).toContainText('Lesson 1/4');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -296,7 +296,7 @@ test('the lesson of a locked topic can be read, but does not start its quiz', as
   await lesson.getByRole('button', { name: 'Continue' }).click();
   await lesson.getByRole('button', { name: 'Continue' }).click();
   await lesson.getByRole('button', { name: 'Topics', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
 });
 
 test('rereading the lesson after a mistake keeps the round', async ({ page }) => {

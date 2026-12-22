@@ -86,7 +86,7 @@ for (const seed of [1, 2, 3]) {
       const summary = page.locator('section.summary');
       await expect(summary).toContainText('Round complete');
       await summary.getByRole('button', { name: 'Back to topics' }).click();
-      await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
     }
     expect(errors).toEqual([]);
   });

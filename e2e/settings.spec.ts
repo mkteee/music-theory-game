@@ -39,8 +39,8 @@ test('progress can be exported and imported into a fresh install', async ({ page
   await expect(fresh.getByText('Progress imported.')).toBeVisible();
 
   await fresh.reload();
-  await expect(fresh.locator('.header')).toContainText('LV 4');
-  await expect(fresh.locator('.header')).toContainText('5 days');
+  await expect(fresh.locator('.progress')).toContainText('Level 4');
+  await expect(fresh.locator('.progress')).toContainText('5 days');
   await context.close();
 });
 
@@ -64,7 +64,7 @@ test('browser back leaves the settings', async ({ page }) => {
   await page.goto('./');
   await openSettings(page);
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
 });
 
 for (const [when, day, title] of [

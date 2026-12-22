@@ -47,7 +47,9 @@ export function Piano({ label, keyClass, onPress, selected, disabled = false, fo
       disabled={disabled}
       onClick={() => { onPress(k.index); }}
     >
-      {k.label}
+      {k.label.split(' ').map((name) => (
+        <span key={name}>{name}</span>
+      ))}
     </button>
   );
 

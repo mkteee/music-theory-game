@@ -93,7 +93,8 @@ function Examples({ examples }: { examples: readonly Example[] }) {
             className={example === current ? 'example current' : 'example'}
             onClick={() => { hear(example); }}
           >
-            ▶ {example.label}
+            {/* The variation selector keeps iOS from drawing the triangle as an emoji. */}
+            {'▶\uFE0E'} {example.label}
           </button>
         ))}
       </div>

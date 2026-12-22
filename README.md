@@ -36,7 +36,7 @@ src/
   theory/      pure music theory: question generators, answer checking (no React)
   game/        pure game logic: XP, levels, streaks, badges, localStorage (validated)
   audio/       Web Audio synth and the mute setting
-  components/  React UI (topic grid, quiz, piano note picker)
+  components/  React UI (topic grid, lessons, quiz, piano)
 ```
 
 `theory/` and `game/` are framework-free and covered by unit tests; the UI only wires them together.

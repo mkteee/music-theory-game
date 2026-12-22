@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { releaseAudio, unlockAudio } from './audio/player';
-import { Badges } from './components/Badges';
 import { Header } from './components/Header';
 import { Lesson } from './components/Lesson';
+import { ProgressPanel } from './components/ProgressPanel';
 import { Quiz } from './components/Quiz';
 import { Settings } from './components/Settings';
 import { TopicGrid } from './components/TopicGrid';
@@ -79,7 +79,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Header progress={progress} onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz' || screen.name === 'lesson'} />
+      <Header onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz' || screen.name === 'lesson'} />
       <main>
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (
@@ -89,7 +89,7 @@ export function App() {
               onStart={startTopic}
               onLesson={openLesson}
             />
-            <Badges progress={progress} />
+            <ProgressPanel progress={progress} />
           </>
         )}
         {screen.name === 'lesson' && (

@@ -12,7 +12,7 @@ export function TopicGrid({ progress, onStart, onLesson }: Props) {
   const level = levelForXp(progress.xp);
   return (
     <section>
-      <h2>Pick a track</h2>
+      <h2>Topics</h2>
       <div className="topic-grid">
         {TOPICS.map((topic) => {
           const locked = level < topic.unlockLevel;
@@ -33,7 +33,7 @@ export function TopicGrid({ progress, onStart, onLesson }: Props) {
                 <span className="muted">{topic.description}</span>
                 <span className="topic-meta">
                   {locked
-                    ? `🔒 Unlocks at level ${topic.unlockLevel}`
+                    ? `Unlocks at level ${topic.unlockLevel}`
                     : stats
                       ? `${stats.correct}/${stats.answered} correct · ${accuracy ?? 0}%`
                       : 'New'}
