@@ -35,10 +35,15 @@ First time only: `pnpm test:e2e:install` downloads Chromium into `.playwright-br
 src/
   theory/      pure music theory: question generators, answer checking (no React)
   game/        pure game logic: XP, levels, streaks, badges, localStorage (validated)
+  audio/       Web Audio synth and the mute setting
   components/  React UI (topic grid, quiz, piano note picker)
 ```
 
 `theory/` and `game/` are framework-free and covered by unit tests; the UI only wires them together.
+
+## Sound
+
+Sounds are synthesised with the Web Audio API (`src/audio/player.ts`), there are no audio files. Every question carries the notes to play as data (`src/theory/phrases.ts`), so tests can check what is heard. On iOS the player asks for the `playback` audio session: it sounds even with the silent switch on, and may pause music from other apps during a quiz. Mute the app to avoid that.
 
 ## Supply-chain settings
 

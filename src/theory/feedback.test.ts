@@ -9,7 +9,7 @@ function notesQuestion(root: string, name: string, correct: string[], family: 's
     topicId: 'minor-scales',
     prompt: '',
     answer: { kind: 'notes', correct, root, name, family },
-    explanation: '',
+    explanation: '', sound: [],
   };
 }
 
@@ -50,7 +50,7 @@ describe('mistakeFeedback for multiple choice', () => {
       topicId: 'modes',
       prompt: '',
       answer: { kind: 'choice', options: ['Dorian', 'Phrygian'], correct: 'Dorian', whyNot: { Phrygian: 'Phrygian is minor with a ♭2.' } },
-      explanation: '',
+      explanation: '', sound: [],
     };
     expect(mistakeFeedback(q, { kind: 'choice', value: 'Phrygian' })).toEqual([
       'Phrygian is minor with a ♭2.',

@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { forgetNotes, notesOfQuestion, recordNotes } from './audio';
 import { solve } from './solver';
 
 // Randomised play-through: random topics, random right/wrong answers, and every way of
 // answering and continuing (mouse, touch, number keys, Enter). Seeded, so a failure replays.
 const KEY_LABELS = ['C', 'C♯ D♭', 'D', 'D♯ E♭', 'E', 'F', 'F♯ G♭', 'G', 'G♯ A♭', 'A', 'A♯ B♭', 'B'];
-const TOPICS = ['Minor scales', 'Major scales', 'Intervals', 'Chord tones', 'Relative keys', 'Chords in a key', 'Techno modes'];
+const TOPICS = ['Minor scales', 'Major scales', 'Intervals', 'Chord tones', 'Relative keys', 'Chords in a key', 'Techno modes', 'Ear training'];
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -24,6 +25,7 @@ async function press(locator: ReturnType<Page['locator']>, useTouch: boolean) {
 
 for (const seed of [1, 2, 3]) {
   test(`random play-through, seed ${seed}`, async ({ page, isMobile }) => {
+    await recordNotes(page);
     const random = rng(seed);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -51,7 +53,7 @@ for (const seed of [1, 2, 3]) {
         const prompt = (await quiz.locator('.prompt').textContent()) ?? '';
         const choices = quiz.locator('.choice');
         const options = (await choices.allTextContents()).map((t) => t.replace(/^\d\s*/, '').trim());
-        const answer = solve(prompt, options);
+        const answer = solve(prompt, options, await notesOfQuestion(page, prompt));
         const answerRight = random() < 0.7;
         const touch = isMobile && random() < 0.5;
 
@@ -72,6 +74,7 @@ for (const seed of [1, 2, 3]) {
         }
 
         await expect(quiz.locator(answerRight ? '.feedback.good' : '.feedback.bad'), `${step}: ${prompt}`).toBeVisible();
+        await forgetNotes(page);
 
         if (!isMobile && random() < 0.5) await page.keyboard.press('Enter');
         else await press(quiz.getByRole('button', { name: /^(Next|Finish round)/ }), touch);

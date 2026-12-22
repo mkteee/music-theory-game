@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { forgetNotes, heardNotes, notesOfQuestion, recordNotes } from './audio';
 import { solve } from './solver';
 
 const STORAGE_KEY = 'technotheory.progress.v1';
@@ -12,6 +13,7 @@ const TOPICS = [
   'Relative keys',
   'Chords in a key',
   'Techno modes',
+  'Ear training',
 ] as const;
 
 // Piano key labels per pitch class, as rendered by the app.
@@ -49,6 +51,8 @@ async function openWithAllTopicsUnlocked(page: Page) {
   await page.reload();
 }
 
+test.beforeEach(({ page }) => recordNotes(page));
+
 const quiz = (page: Page) => page.locator('section.quiz');
 const counter = (page: Page) => quiz(page).locator('.quiz-top .muted');
 
@@ -57,7 +61,7 @@ async function answerCorrectly(page: Page) {
   const prompt = (await quiz(page).locator('.prompt').textContent()) ?? '';
   const choices = quiz(page).locator('.choice');
   const options = (await choices.allTextContents()).map((t) => t.replace(/^\d\s*/, '').trim());
-  const answer = solve(prompt, options);
+  const answer = solve(prompt, options, await notesOfQuestion(page, prompt));
 
   if (answer.kind === 'choice') {
     await choices.nth(options.indexOf(answer.value)).click();
@@ -68,6 +72,7 @@ async function answerCorrectly(page: Page) {
     await quiz(page).getByRole('button', { name: /^Check/ }).click();
   }
   await expect(quiz(page).locator('.feedback.good'), `expected "Correct!" for: ${prompt}`).toBeVisible();
+  await forgetNotes(page);
   return prompt;
 }
 
@@ -159,4 +164,51 @@ test('browser back returns from a quiz to the topic list', async ({ page }) => {
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('piano keys and answers make sound, and mute is remembered', async ({ page }) => {
+  await page.goto('./');
+  const start = () => page.getByRole('button', { name: /^Minor scales/ }).click();
+  const sound = page.getByRole('button', { name: 'Sound' });
+  await start();
+  // Questions alternate at random between keyboard and text: go on until a keyboard one.
+  while ((await quiz(page).locator('.piano').count()) === 0) {
+    await quiz(page).locator('.choice').first().click();
+    await quiz(page).getByRole('button', { name: /^Next/ }).click();
+  }
+  await forgetNotes(page);
+  await quiz(page).getByRole('button', { name: 'E, octave 2', exact: true }).click();
+  expect(await heardNotes(page)).toEqual([76]);
+
+  await forgetNotes(page);
+  await quiz(page).getByRole('button', { name: /^Check/ }).click();
+  expect(await heardNotes(page)).toHaveLength(8);
+  await forgetNotes(page);
+  await quiz(page).getByRole('button', { name: 'Hear it again' }).click();
+  expect(await heardNotes(page)).toHaveLength(8);
+
+  await sound.click();
+  await page.reload();
+  await start();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  if ((await quiz(page).locator('.piano').count()) > 0) {
+    await quiz(page).getByRole('button', { name: 'E, octave 2', exact: true }).click();
+  } else {
+    await quiz(page).locator('.choice').first().click();
+  }
+  expect(await heardNotes(page)).toEqual([]);
+});
+
+test('ear training offers to turn the sound on when muted, and to compare the options', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('technotheory.sound.v1', 'off'); });
+  await page.goto('./');
+  await page.getByRole('button', { name: /^Ear training/ }).click();
+  await expect(quiz(page).getByRole('button', { name: /Turn sound on/ })).toBeVisible();
+  expect(await heardNotes(page)).toEqual([]);
+  await quiz(page).getByRole('button', { name: /Turn sound on/ }).click();
+  expect((await heardNotes(page)).length).toBeGreaterThan(0);
+  await expect(quiz(page).getByRole('button', { name: /Listen again/ })).toBeVisible();
+
+  await quiz(page).locator('.choice').first().click();
+  await expect(quiz(page).getByRole('button', { name: /^Hear / })).toHaveCount(await quiz(page).locator('.choice').count());
 });

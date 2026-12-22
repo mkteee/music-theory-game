@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { play, setMuted } from '../audio/player';
+import { useMuted } from '../audio/useMuted';
 import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
 import { mistakeFeedback } from '../theory/feedback';
 import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
+import { midiOfKey } from '../theory/phrases';
 import { checkAnswer, generateQuestion, getTopic, type Question, type TopicId, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
 import { NotePicker } from './NotePicker';
@@ -24,11 +27,14 @@ interface Feedback {
   mistakes: string[];
 }
 
+const sameSound = (a: Question, b: Question) => JSON.stringify(a.sound) === JSON.stringify(b.sound);
+
 function nextQuestion(topicId: TopicId, previous?: Question): Question {
   // Avoid asking the exact same thing twice in a row.
   for (let i = 0; i < 5; i++) {
     const q = generateQuestion(topicId);
-    if (q.prompt !== previous?.prompt) return q;
+    // Ear training repeats its prompts; there the sound is the question.
+    if (q.prompt !== previous?.prompt || (q.listen && !sameSound(q, previous))) return q;
   }
   return generateQuestion(topicId);
 }
@@ -43,11 +49,17 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
   const [combo, setCombo] = useState(0);
   const [round, setRound] = useState({ correct: 0, xp: 0, bestCombo: 0 });
   const [done, setDone] = useState(false);
+  const muted = useMuted();
+
+  useEffect(() => {
+    if (question.listen) play(question.sound);
+  }, [question]);
 
   const submit = useCallback(
     (response: UserResponse) => {
       if (feedback) return;
       const correct = checkAnswer(question, response);
+      play(question.sound);
       const newCombo = correct ? combo + 1 : 0;
       const result = applyAnswer(progress, { topicId, correct, combo: newCombo, today: localDay(new Date()) });
       onProgress(result.progress);
@@ -148,6 +160,19 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
 
       <h2 className="prompt">{question.prompt}</h2>
 
+      {question.listen && !feedback && (
+        <button
+          type="button"
+          className="listen"
+          onClick={() => {
+            if (muted) setMuted(false);
+            play(question.sound);
+          }}
+        >
+          {muted ? '🔇 Turn sound on and listen' : '🔊 Listen again'}
+        </button>
+      )}
+
       {answer.kind === 'choice' ? (
         <ChoiceList options={answer.options} picked={picked} correct={feedback ? answer.correct : undefined} onPick={pick} />
       ) : (
@@ -156,6 +181,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
             selected={selected}
             solution={feedback ? { chromas: chromaSet(answer.correct), root: chromaOf(answer.root) } : undefined}
             onToggle={(key) => {
+              play([[midiOfKey(key)]]);
               setSelected((prev) => {
                 const s = new Set(prev);
                 if (s.has(key)) s.delete(key);
@@ -195,6 +221,15 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
             {!feedback.correct && <span className="rule-label">Rule</span>}
             {question.explanation}
           </p>
+          {!muted && (
+            <div className="row sounds">
+              {(question.listen?.options ?? [{ label: 'it again', sound: question.sound }]).map(({ label, sound }) => (
+                <button type="button" key={label} onClick={() => { play(sound); }}>
+                  Hear {label}
+                </button>
+              ))}
+            </div>
+          )}
           <button type="button" className="primary" onClick={next} autoFocus>
             {index + 1 >= ROUND_LENGTH ? 'Finish round' : 'Next'} <kbd>Enter</kbd>
           </button>

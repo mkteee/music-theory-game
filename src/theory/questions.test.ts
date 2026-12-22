@@ -14,14 +14,26 @@ describe('generateQuestion', () => {
         expect(q.prompt).not.toBe('');
         expect(q.explanation).not.toBe('');
         if (q.answer.kind === 'choice') {
-          expect(q.answer.options).toHaveLength(4);
-          expect(new Set(q.answer.options).size).toBe(4);
+          const { options, whyNot } = q.answer;
+          expect(options).toHaveLength(q.prompt === 'Which scale do you hear?' ? 3 : 4);
+          expect(new Set(options).size).toBe(options.length);
+          expect(q.listen?.options.map((o) => o.label) ?? options).toEqual(options);
+          if (q.listen) expect(Object.keys(whyNot).sort()).toEqual(options.filter((o) => o !== (q.answer.kind === 'choice' && q.answer.correct)).sort());
           expect(q.answer.options).toContain(q.answer.correct);
         } else {
           expect(q.answer.correct.length).toBeGreaterThanOrEqual(3);
           // No duplicate pitch classes and no double sharps/flats in the answer key.
           expect(chromaSet(q.answer.correct).size).toBe(q.answer.correct.length);
           for (const note of q.answer.correct) expect(note).not.toMatch(/##|bb/);
+        }
+        // The sound stays in a comfortable range and rises, except for a closing chord.
+        const line = q.sound.filter((step) => step.length === 1).flat();
+        expect(line.length).toBeGreaterThanOrEqual(1);
+        expect(line).toEqual([...line].sort((a, b) => a - b));
+        expect(Math.min(...line)).toBeGreaterThanOrEqual(48);
+        expect(Math.max(...line)).toBeLessThan(96);
+        if (q.answer.kind === 'notes') {
+          expect(new Set(q.sound.flat().map((n) => n % 12))).toEqual(chromaSet(q.answer.correct));
         }
         // Prompts must render pretty accidentals, never ASCII "#".
         expect(q.prompt).not.toContain('#');
@@ -62,7 +74,7 @@ describe('checkAnswer', () => {
     topicId: 'minor-scales',
     prompt: 'Select all notes of C minor.',
     answer: { kind: 'notes', correct: ['C', 'D', 'Eb', 'F', 'G', 'Ab', 'Bb'], root: 'C', name: 'C minor', family: 'scale' },
-    explanation: '',
+    explanation: '', sound: [],
   };
 
   it('accepts the exact pitch classes, regardless of spelling', () => {
@@ -83,7 +95,7 @@ describe('checkAnswer', () => {
       topicId: 'relative-keys',
       prompt: '',
       answer: { kind: 'choice', options: ['C major', 'D major', 'E major', 'F major'], correct: 'C major', whyNot: {} },
-      explanation: '',
+      explanation: '', sound: [],
     };
     expect(checkAnswer(q, { kind: 'choice', value: 'C major' })).toBe(true);
     expect(checkAnswer(q, { kind: 'choice', value: 'F major' })).toBe(false);
@@ -115,6 +127,40 @@ describe('scale topics ask about whole scales only', () => {
       if (!match || q.answer.kind !== 'choice') continue;
       const root = (match[1] ?? '').replace('♯', '#').replace('♭', 'b');
       expect(q.answer.correct).toBe(Scale.get(`${root} minor`).notes.map(pretty).join(' '));
+    }
+  });
+});
+
+describe('ear training', () => {
+  it('asks for single notes and for scales, and the options sound different', () => {
+    const rng = seededRng(5);
+    const prompts = new Set<string>();
+    const octaves = new Set<number>();
+    for (let i = 0; i < 300; i++) {
+      const q = generateQuestion('ear-training', rng);
+      prompts.add(q.prompt);
+      octaves.add(Math.floor((q.sound[0]?.[0] ?? 0) / 12));
+      const sounds = q.listen?.options ?? [];
+      expect(new Set(sounds.map((o) => JSON.stringify(o.sound))).size).toBe(sounds.length);
+      expect(sounds.find((o) => q.answer.kind === 'choice' && o.label === q.answer.correct)?.sound).toEqual(q.sound);
+    }
+    expect(prompts.size).toBe(2);
+    expect(octaves.size).toBe(3);
+  });
+
+  it('explains a wrong scale by the notes that differ', () => {
+    const rng = seededRng(6);
+    for (;;) {
+      const q = generateQuestion('ear-training', rng);
+      if (!q.explanation.startsWith('This was D natural minor') || q.answer.kind !== 'choice') continue;
+      const first = q.sound[0]?.[0] ?? 0;
+      expect(first % 12).toBe(2);
+      expect(q.sound.map(([n = 0]) => n - first)).toEqual([0, 2, 3, 5, 7, 8, 10, 12]);
+      expect(q.answer.whyNot).toEqual({
+        Dorian: 'D Dorian would have B as its 6th note, but you heard B♭.',
+        Phrygian: 'D Phrygian would have E♭ as its 2nd note, but you heard E.',
+      });
+      break;
     }
   });
 });

@@ -1,5 +1,6 @@
 import { Chord, Key, Note, Scale } from 'tonal';
 import { chromaOf, chromaSet, pretty, prettyList, sameChromas } from './notes';
+import { chordPhrase, notePhrase, scalePhrase, transpose, type Phrase } from './phrases';
 import { pick, shuffle, type Rng } from './random';
 
 export type TopicId =
@@ -9,7 +10,8 @@ export type TopicId =
   | 'relative-keys'
   | 'triads'
   | 'chords-in-key'
-  | 'modes';
+  | 'modes'
+  | 'ear-training';
 
 export interface Topic {
   id: TopicId;
@@ -31,6 +33,12 @@ export const TOPICS: readonly Topic[] = [
     id: 'major-scales',
     title: 'Major scales',
     description: 'The reference point every other scale is described against.',
+    unlockLevel: 1,
+  },
+  {
+    id: 'ear-training',
+    title: 'Ear training',
+    description: 'Listen first: name a single note, or tell minor, Dorian and Phrygian apart.',
     unlockLevel: 1,
   },
   {
@@ -95,6 +103,13 @@ export interface Question {
   answer: QuestionAnswer;
   /** Shown after answering, right or wrong. */
   explanation: string;
+  /** What the answer sounds like, played after answering. */
+  sound: Phrase;
+  /** Set for ear training: the sound is the question, so it plays right away. */
+  listen?: {
+    /** Every option's sound, to compare them after answering. */
+    options: { label: string; sound: Phrase }[];
+  };
 }
 
 export type UserResponse = { kind: 'choice'; value: string } | { kind: 'notes'; chromas: ReadonlySet<number> };
@@ -202,6 +217,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
   const { topicId, root, type, name, rule } = spec;
   const notes = Scale.get(`${root} ${type}`).notes;
   const explanation = `${name}: ${prettyList(notes)}. ${rule}`;
+  const sound = scalePhrase(notes);
   const spelled = (ns: readonly string[]) => ns.map(pretty).join(' ');
 
   if (rng() < 0.5) {
@@ -210,6 +226,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
       prompt: `Select all notes of ${name}.`,
       answer: { kind: 'notes', correct: notes, root, name, family: 'scale' },
       explanation,
+      sound,
     };
   }
 
@@ -228,6 +245,7 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
     prompt: `Which of these is ${name}?`,
     answer: { kind: 'choice', options: shuffle([correct, ...Object.keys(whyNot)], rng), correct, whyNot },
     explanation,
+    sound,
   };
 }
 
@@ -284,6 +302,8 @@ function intervalQuestion(rng: Rng): Question {
 
     const explanation = `A ${interval.label} is ${interval.semitones} semitone${interval.semitones === 1 ? '' : 's'}: ${pretty(root)} → ${pretty(target)}.`;
 
+    const sound = notePhrase(root, target);
+
     if (rng() < 0.5) {
       // "What note is a minor 3rd above A?" Distractors are the other intervals from the same root,
       // all with distinct semitone counts, so no distractor can be enharmonic to the answer.
@@ -304,6 +324,7 @@ function intervalQuestion(rng: Rng): Question {
           whyNot,
         },
         explanation,
+        sound,
       };
     }
     return {
@@ -325,6 +346,7 @@ function intervalQuestion(rng: Rng): Question {
         ),
       },
       explanation,
+      sound,
     };
   }
 }
@@ -353,6 +375,7 @@ function relativeKeyQuestion(rng: Rng): Question {
       prompt: `What is the relative major of ${minorName}?`,
       answer: { kind: 'choice', options, correct: `${pretty(majorRoot)} major`, whyNot },
       explanation: `${pretty(minorRoot)} minor and ${pretty(majorRoot)} major share the same 7 notes. The relative major is a minor 3rd (3 semitones) above the minor root.`,
+      sound: scalePhrase(Scale.get(`${majorRoot} major`).notes),
     };
   }
   const majorRoot = pick(MAJOR_ROOTS, rng);
@@ -377,6 +400,7 @@ function relativeKeyQuestion(rng: Rng): Question {
     prompt: `What is the relative minor of ${majorName}?`,
     answer: { kind: 'choice', options, correct: `${pretty(minorRoot)} minor`, whyNot },
     explanation: `${pretty(majorRoot)} major and ${pretty(minorRoot)} minor share the same 7 notes. The relative minor is a minor 3rd (3 semitones) below the major root, i.e. its 6th degree.`,
+    sound: scalePhrase(Scale.get(`${minorRoot} minor`).notes),
   };
 }
 
@@ -396,6 +420,7 @@ function triadQuestion(rng: Rng): Question {
     prompt: `Select the notes of ${pretty(root)} ${type.name} (${pretty(root)}${type.symbol}).`,
     answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} ${type.name}`, family: 'chord' },
     explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}. A ${type.name} triad is ${type.recipe}.`,
+    sound: chordPhrase(notes),
   };
 }
 
@@ -435,6 +460,7 @@ function chordsInKeyQuestion(rng: Rng): Question {
         ),
       },
       explanation: `${keyName}: ${overview}. Upper-case numerals are major chords, lower-case minor, ° diminished.`,
+      sound: chordPhrase(Chord.get(triads[degree] ?? '').notes),
     };
   }
 
@@ -463,6 +489,7 @@ function chordsInKeyQuestion(rng: Rng): Question {
       ),
     },
     explanation: `${correct} (${prettyList(Chord.get(outsider).notes)}) uses notes outside the key. ${keyName}: ${overview}.`,
+    sound: chordPhrase(Chord.get(outsider).notes),
   };
 }
 
@@ -517,7 +544,76 @@ function modeQuestion(rng: Rng): Question {
       whyNot: Object.fromEntries(MODE_FACTS.map((f) => [f.mode, `${f.mode} is ${f.clue}.`])),
     },
     explanation: MODE_FACTS.map((f) => `${f.mode}: ${f.clue}`).join('. ') + '.',
+    sound: scalePhrase(Scale.get(`D ${fact.mode.toLowerCase()}`).notes),
   };
+}
+
+const EAR_SCALES = [
+  { type: 'minor', label: 'Natural minor', name: 'natural minor', hint: 'the plain minor sound' },
+  { type: 'dorian', label: 'Dorian', name: 'Dorian', hint: 'the raised 6th makes the upper half brighter' },
+  { type: 'phrygian', label: 'Phrygian', name: 'Phrygian', hint: 'the second note is only a half step up, which sounds dark and tense' },
+] as const;
+
+function scaleByEarQuestion(rng: Rng): Question {
+  // Phrygian roots also work for minor and Dorian without double accidentals.
+  const root = pick(PHRYGIAN_ROOTS, rng);
+  const played = pick(EAR_SCALES, rng);
+  const notesOf = (type: string) => Scale.get(`${root} ${type}`).notes;
+  const notes = notesOf(played.type);
+  const octave = pick(EAR_OCTAVES, rng);
+  const soundOf = (type: string) => transpose(scalePhrase(notesOf(type)), octave);
+  const whyNot: Record<string, string> = {};
+  for (const other of EAR_SCALES) {
+    if (other === played) continue;
+    const differences = notesOf(other.type).flatMap((note, i) => {
+      const heard = notes[i] ?? '';
+      return note === heard ? [] : [`${pretty(note)} as its ${DEGREE_NAMES[i] ?? ''} note, but you heard ${pretty(heard)}`];
+    });
+    whyNot[other.label] = `${pretty(root)} ${other.name} would have ${differences.join(', and ')}.`;
+  }
+  return {
+    topicId: 'ear-training',
+    prompt: 'Which scale do you hear?',
+    // Always in the same order, so you can concentrate on listening.
+    answer: { kind: 'choice', options: EAR_SCALES.map((s) => s.label), correct: played.label, whyNot },
+    explanation: `This was ${pretty(root)} ${played.name}: ${prettyList(notes)}. Listen for this: ${played.hint}.`,
+    sound: soundOf(played.type),
+    listen: { options: EAR_SCALES.map((s) => ({ label: s.label, sound: soundOf(s.type) })) },
+  };
+}
+
+/** Octave shifts from the middle one: the same note or scale should be recognised high and low. */
+const EAR_OCTAVES = [-12, 0, 12] as const;
+const EAR_NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
+/** One note without any reference; its octave doesn't matter for the answer. */
+function noteByEarQuestion(rng: Rng): Question {
+  const note = pick(EAR_NOTES, rng);
+  const octave = pick(EAR_OCTAVES, rng);
+  const soundOf = (n: string) => transpose(notePhrase(n), octave);
+  const options = buildOptions(note, EAR_NOTES, rng).sort((a, b) => chromaOf(a) - chromaOf(b));
+  const compare = (option: string) => {
+    const distance = chromaOf(option) - chromaOf(note);
+    const semitones = Math.abs(distance);
+    return `You heard ${note}. ${option} is ${semitones} semitone${semitones === 1 ? '' : 's'} ${distance > 0 ? 'higher' : 'lower'}.`;
+  };
+  return {
+    topicId: 'ear-training',
+    prompt: 'Which note do you hear?',
+    answer: {
+      kind: 'choice',
+      options,
+      correct: note,
+      whyNot: Object.fromEntries(options.filter((o) => o !== note).map((o) => [o, compare(o)])),
+    },
+    explanation: `This was ${note}${4 + octave / 12}. Compare it with the other options to get its sound into your ear.`,
+    sound: soundOf(note),
+    listen: { options: options.map((o) => ({ label: o, sound: soundOf(o) })) },
+  };
+}
+
+function earTrainingQuestion(rng: Rng): Question {
+  return rng() < 0.5 ? noteByEarQuestion(rng) : scaleByEarQuestion(rng);
 }
 
 const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
@@ -528,6 +624,7 @@ const GENERATORS: Record<TopicId, (rng: Rng) => Question> = {
   triads: triadQuestion,
   'chords-in-key': chordsInKeyQuestion,
   modes: modeQuestion,
+  'ear-training': earTrainingQuestion,
 };
 
 export function generateQuestion(topicId: TopicId, rng: Rng = Math.random): Question {

@@ -303,6 +303,22 @@ textarea {
   white-space: nowrap;
 }
 
+.listen {
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 1rem;
+  font-weight: 700;
+}
+
+.sounds {
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+}
+
+.sounds button {
+  min-height: 44px;
+}
+
 .back,
 .combo {
   white-space: nowrap;

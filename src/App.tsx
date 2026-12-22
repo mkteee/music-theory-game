@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { releaseAudio, unlockAudio } from './audio/player';
 import { Badges } from './components/Badges';
 import { Header } from './components/Header';
 import { Quiz } from './components/Quiz';
@@ -22,6 +23,10 @@ export function App() {
     void mirrorTrainingState(progress);
   }, [progress]);
 
+  useEffect(() => {
+    if (screen.name !== 'quiz') releaseAudio();
+  }, [screen.name]);
+
   // Each inner screen gets a history entry, so the browser's back button and the iOS
   // swipe-back gesture return to the topic list instead of leaving the app.
   useEffect(() => {
@@ -38,6 +43,7 @@ export function App() {
   }, []);
 
   const startQuiz = (topicId: TopicId) => {
+    unlockAudio();
     window.history.pushState({ inner: true }, '');
     setScreen({ name: 'quiz', topicId, round: 0 });
   };
@@ -55,7 +61,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Header progress={progress} onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} />
+      <Header progress={progress} onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz'} />
       <main>
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (

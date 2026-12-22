@@ -41,7 +41,8 @@ const scaleNotes = (root: string, type: string) => {
 const keyTriads = (root: string, quality: string) =>
   quality === 'minor' ? Key.minorKey(ascii(root)).natural.triads : Key.majorKey(ascii(root)).triads;
 
-export function solve(prompt: string, options: string[]): Answer {
+/** `heard`: MIDI notes the question played, needed for ear training only. */
+export function solve(prompt: string, options: string[], heard: number[] = []): Answer {
   let m: RegExpExecArray | null;
   const choice = (value: string): Answer => {
     if (!options.includes(value)) throw new Error(`Solver answer "${value}" not among options [${options.join(' | ')}] for: ${prompt}`);
@@ -87,6 +88,13 @@ export function solve(prompt: string, options: string[]): Answer {
   }
   if ((m = /^Which mode is (.+)\?$/.exec(prompt))) {
     return choice(MODES[m[1] ?? ''] ?? '');
+  }
+  if (prompt === 'Which note do you hear?') {
+    return choice(['C', '', 'D', '', 'E', 'F', '', 'G', '', 'A', '', 'B'][(heard[0] ?? 0) % 12] ?? '');
+  }
+  if (prompt === 'Which scale do you hear?') {
+    const steps = heard.slice(1).map((n, i) => n - (heard[i] ?? 0)).join('');
+    return choice({ '2122122': 'Natural minor', '2122212': 'Dorian', '1222122': 'Phrygian' }[steps] ?? `unknown steps ${steps}`);
   }
   throw new Error(`Solver doesn't know this question: ${prompt}`);
 }

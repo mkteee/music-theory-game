@@ -1,3 +1,5 @@
+import { setMuted } from '../audio/player';
+import { useMuted } from '../audio/useMuted';
 import { currentDailyStreak, levelForXp, localDay, xpForLevel, type Progress } from '../game/progress';
 
 interface Props {
@@ -5,9 +7,11 @@ interface Props {
   onHome: () => void;
   /** Only offered on the topic list, so a round isn't lost to a stray tap. */
   onSettings?: (() => void) | undefined;
+  showSound: boolean;
 }
 
-export function Header({ progress, onHome, onSettings }: Props) {
+export function Header({ progress, onHome, onSettings, showSound }: Props) {
+  const muted = useMuted();
   const level = levelForXp(progress.xp);
   const floor = xpForLevel(level);
   const ceiling = xpForLevel(level + 1);
@@ -24,6 +28,17 @@ export function Header({ progress, onHome, onSettings }: Props) {
         {onSettings && (
           <button type="button" className="settings-button" onClick={onSettings}>
             Settings
+          </button>
+        )}
+        {showSound && (
+          <button
+            type="button"
+            className="settings-button"
+            aria-label="Sound"
+            aria-pressed={!muted}
+            onClick={() => { setMuted(!muted); }}
+          >
+            {muted ? '🔇 Off' : '🔊 On'}
           </button>
         )}
       </div>
