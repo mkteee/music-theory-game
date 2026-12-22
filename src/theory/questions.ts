@@ -150,8 +150,8 @@ export function checkAnswer(question: Question, response: UserResponse): boolean
 // Root pools: all 12 pitch classes each, spelled so that no scale or chord needs double accidentals.
 // ---------------------------------------------------------------------------
 
-const MAJOR_ROOTS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
-const MINOR_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'] as const;
+export const MAJOR_ROOTS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+export const MINOR_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'] as const;
 const DIM_ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const DORIAN_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'Eb', 'Bb', 'F#', 'C#', 'G#'] as const;
 const PHRYGIAN_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb'] as const;
@@ -162,6 +162,8 @@ export interface Scope {
   /** What is known so far, for topics that get harder over time. */
   strengths?: Strengths;
   filter?: QuestionFilter;
+  /** Chord tones only: ask for the triads of this key. */
+  inKey?: { root: string; mode: 'minor' | 'major' };
 }
 
 const pickRoot = (pool: readonly string[], filter: QuestionFilter, rng: Rng) => pick(allowed(pool, filter.root, rootId), rng);
@@ -487,34 +489,48 @@ export const TRIAD_TYPES = [
   { symbol: 'dim', name: 'diminished', roots: DIM_ROOTS, recipe: 'root + minor 3rd (3) + diminished 5th (6)', weight: 1 },
 ] as const;
 
-function triadQuestion(rng: Rng, { filter = {} }: Scope): Question {
+function triadOf(root: string, type: (typeof TRIAD_TYPES)[number], context = ''): Question {
+  const notes = Chord.get(`${root}${type.symbol}`).notes;
+  const name = `${pretty(root)} ${type.name}`;
+  return {
+    topicId: 'triads',
+    // One item per chord, however the key spells it (G♭ major counts as F♯ major).
+    item: `${pretty(spellFromPool(root, type.roots))} ${type.name}`,
+    prompt: `Select the notes of ${name} (${pretty(root)}${type.symbol}).`,
+    answer: { kind: 'notes', correct: notes, root, name, family: 'chord' },
+    explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}. A ${type.name} triad is ${type.recipe}.${context}`,
+    sound: chordPhrase(notes),
+  };
+}
+
+function triadQuestion(rng: Rng, { filter = {}, inKey }: Scope): Question {
+  if (inKey) {
+    const { keyName, triads, numerals } = triadsOf(inKey.root, inKey.mode);
+    const degree = Math.floor(rng() * triads.length);
+    const [, root = '', symbol = ''] = /^([A-G][#b]*)(.*)$/.exec(triads[degree] ?? '') ?? [];
+    const type = TRIAD_TYPES.find((t) => t.symbol === symbol) ?? TRIAD_TYPES[0];
+    return triadOf(root, type, ` In ${keyName}, it is the ${numerals[degree] ?? ''} chord.`);
+  }
   const weighted = allowed(TRIAD_TYPES, filter.type, (t) => t.name).flatMap((t) => Array<typeof t>(t.weight).fill(t));
   const type = pick(weighted, rng);
   const root = pickRoot(type.roots, filter, rng);
-  const notes = Chord.get(`${root}${type.symbol}`).notes;
-  return {
-    topicId: 'triads',
-    item: `${pretty(root)} ${type.name}`,
-    prompt: `Select the notes of ${pretty(root)} ${type.name} (${pretty(root)}${type.symbol}).`,
-    answer: { kind: 'notes', correct: notes, root, name: `${pretty(root)} ${type.name}`, family: 'chord' },
-    explanation: `${pretty(root)}${type.symbol} = ${prettyList(notes)}. A ${type.name} triad is ${type.recipe}.`,
-    sound: chordPhrase(notes),
-  };
+  return triadOf(root, type);
 }
 
 const MINOR_NUMERALS = ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'] as const;
 const MAJOR_NUMERALS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'] as const;
 const DEGREE_NAMES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'] as const;
 
-function keyTriads(rng: Rng, filter: QuestionFilter): { keyName: string; triads: string[]; numerals: readonly string[] } {
+export function triadsOf(root: string, mode: 'minor' | 'major'): { keyName: string; triads: string[]; numerals: readonly string[] } {
+  const keyName = `${pretty(root)} ${mode}`;
+  if (mode === 'minor') return { keyName, triads: [...Key.minorKey(root).natural.triads], numerals: MINOR_NUMERALS };
+  return { keyName, triads: [...Key.majorKey(root).triads], numerals: MAJOR_NUMERALS };
+}
+
+function keyTriads(rng: Rng, filter: QuestionFilter) {
   // Minor keys twice as often: that's where most techno lives.
-  const mode = pick(allowed(['minor', 'minor', 'major'], filter.type, (m) => m), rng);
-  if (mode === 'minor') {
-    const root = pickRoot(MINOR_ROOTS, filter, rng);
-    return { keyName: `${pretty(root)} minor`, triads: [...Key.minorKey(root).natural.triads], numerals: MINOR_NUMERALS };
-  }
-  const root = pickRoot(MAJOR_ROOTS, filter, rng);
-  return { keyName: `${pretty(root)} major`, triads: [...Key.majorKey(root).triads], numerals: MAJOR_NUMERALS };
+  const mode = pick(allowed(['minor', 'minor', 'major'] as const, filter.type, (m) => m), rng);
+  return triadsOf(pickRoot(mode === 'minor' ? MINOR_ROOTS : MAJOR_ROOTS, filter, rng), mode);
 }
 
 function chordsInKeyQuestion(rng: Rng, { filter = {} }: Scope): Question {

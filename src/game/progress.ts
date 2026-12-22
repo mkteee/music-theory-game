@@ -2,6 +2,7 @@ import { MAX_STRENGTH, type Strengths } from '../theory/strength';
 import { strengthAfter } from './repetition';
 import type { QuestionFilter } from '../theory/filter';
 import { cleanFilter, isFiltered } from '../theory/filterGroups';
+import { keysById } from '../theory/keys';
 import { TOPICS, type TopicId } from '../theory/questions';
 
 export const STORAGE_KEY = 'technotheory.progress.v1';
@@ -28,6 +29,8 @@ export interface Progress {
   lessonsSeen: readonly TopicId[];
   /** Per topic, the last choice on its Customize screen. */
   filters: Partial<Record<TopicId, QuestionFilter>>;
+  /** Ids of the keys chosen for key focus. */
+  focusKeys: readonly string[];
 }
 
 export function emptyProgress(): Progress {
@@ -44,6 +47,7 @@ export function emptyProgress(): Progress {
     items: {},
     lessonsSeen: [],
     filters: {},
+    focusKeys: [],
   };
 }
 
@@ -245,6 +249,7 @@ export function decodeProgress(raw: string): Progress | null {
     items,
     lessonsSeen,
     filters,
+    focusKeys: Array.isArray(d.focusKeys) ? keysById(d.focusKeys).map((k) => k.id) : [],
   };
 }
 

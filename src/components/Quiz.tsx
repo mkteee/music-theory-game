@@ -154,7 +154,7 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
         <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
       </div>
 
-      {scope && <p className="scope muted">Custom: {scope}</p>}
+      {scope && <p className="scope muted">{scope}</p>}
       <h2 className="prompt">{question.prompt}</h2>
 
       {question.listen && !feedback && (

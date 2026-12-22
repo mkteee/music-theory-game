@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { releaseAudio, unlockAudio } from './audio/player';
 import { Customize } from './components/Customize';
+import { FocusCard } from './components/FocusCard';
 import { Header } from './components/Header';
+import { KeyPicker } from './components/KeyPicker';
 import { Lesson } from './components/Lesson';
 import { ProgressPanel } from './components/ProgressPanel';
 import { Quiz } from './components/Quiz';
@@ -21,6 +23,7 @@ type Screen =
   | { name: 'settings' }
   | { name: 'lesson'; topicId: TopicId }
   | { name: 'customize'; topicId: TopicId }
+  | { name: 'keys' }
   | { name: 'quiz'; session: Session; round: number };
 
 export function App() {
@@ -97,6 +100,11 @@ export function App() {
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (
           <>
+            <FocusCard
+              progress={progress}
+              onStart={() => { startSession({ kind: 'focus', keys: progress.focusKeys }); }}
+              onChoose={() => { openInner({ name: 'keys' }); }}
+            />
             <TopicGrid
               progress={progress}
               onStart={startTopic}
@@ -105,6 +113,17 @@ export function App() {
             />
             <ProgressPanel progress={progress} />
           </>
+        )}
+        {screen.name === 'keys' && (
+          <KeyPicker
+            level={levelForXp(progress.xp)}
+            initial={progress.focusKeys}
+            onStart={(focusKeys) => {
+              setProgress({ ...progress, focusKeys });
+              startSession({ kind: 'focus', keys: focusKeys });
+            }}
+            onExit={goHome}
+          />
         )}
         {screen.name === 'customize' && (
           <Customize
