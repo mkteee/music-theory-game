@@ -27,7 +27,7 @@ First time only: `pnpm test:e2e:install` downloads Chromium into `.playwright-br
 
 ### E2E tests
 
-`e2e/quiz.spec.ts` plays 10 questions in a row in every topic on a desktop and an iPhone-sized viewport, answering correctly and continuing alternately by click and by Enter. `e2e/fuzz.spec.ts` plays seeded random rounds with random right/wrong answers and every input method (mouse, touch, number keys, Enter, either piano octave). Answers come from `e2e/solver.ts`, an answer key that reads the prompt like a player and shares no code with the question generators, so the tests also catch wrong questions. Any console error fails a test. The same tests run in the deploy workflow and block the deploy on failure.
+`e2e/quiz.spec.ts` plays 10 questions in a row in every topic on a desktop and an iPhone-sized viewport, answering correctly and continuing alternately by click and by Enter. `e2e/fuzz.spec.ts` plays seeded random rounds with random right/wrong answers and every input method (mouse, touch, number keys, Enter, any piano octave). Answers come from `e2e/solver.ts`, an answer key that reads the prompt like a player and shares no code with the question generators, so the tests also catch wrong questions. Any console error fails a test. The same tests run in the deploy workflow and block the deploy on failure.
 
 ## Project layout
 

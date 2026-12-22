@@ -190,7 +190,8 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
         <>
           {question.show && (
             <Piano
-              label="Piano, two octaves: tap to play"
+              key={index}
+              label="Piano, three octaves: tap to play"
               focusKeys={question.show}
               keyClass={({ index }) => (question.show?.includes(index) ? 'lit' : '')}
               onPress={(key) => { play([[midiOfKey(key)]]); }}
@@ -201,6 +202,8 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
       ) : (
         <>
           <NotePicker
+            // A new piano for each question, so it opens on the left again and not where the last one was scrolled to.
+            key={index}
             selected={selected}
             shown={question.show}
             solution={

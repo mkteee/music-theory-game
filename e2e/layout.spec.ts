@@ -93,7 +93,7 @@ test('"Clear" deselects all notes without scrolling the piano back', async ({ pa
   await expect(clear).toBeDisabled();
 
   await quiz.getByRole('button', { name: 'C, octave 1', exact: true }).click();
-  await quiz.getByRole('button', { name: 'B, octave 2', exact: true }).click();
+  await quiz.getByRole('button', { name: 'B, octave 3', exact: true }).click();
   await expect(selected).toHaveCount(2);
   await expect(clear).toBeInViewport({ ratio: 1 });
   const scroll = () => quiz.locator('.piano-scroll').evaluate((e) => e.scrollLeft);
@@ -104,8 +104,34 @@ test('"Clear" deselects all notes without scrolling the piano back', async ({ pa
   expect(await scroll()).toBe(before);
 
   // By keyboard, Enter must not check the answer.
-  await quiz.getByRole('button', { name: 'B, octave 2', exact: true }).click();
+  await quiz.getByRole('button', { name: 'B, octave 3', exact: true }).click();
   await clear.press('Enter');
   await expect(selected).toHaveCount(0);
   await expect(quiz.locator('.feedback')).toHaveCount(0);
+});
+
+test('each question opens the piano at the left, and shows missed notes where you played', async ({ page }) => {
+  await open(page);
+  await openCustomize(page, 'Minor scales');
+  await page.getByRole('button', { name: 'Piano', exact: true }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  const skip = page.getByRole('button', { name: 'Skip' });
+  const quiz = page.locator('section.quiz');
+  await expect(skip.or(quiz)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+
+  const scroll = () => quiz.locator('.piano-scroll').evaluate((e) => e.scrollLeft);
+  for (let i = 0; i < 3; i++) {
+    expect(await scroll()).toBe(0);
+    const root = /of (\S+) minor/.exec((await quiz.locator('.prompt').textContent()) ?? '')?.[1] ?? '';
+    await quiz.locator('.key').filter({ hasText: root }).nth(1).click();
+    await quiz.getByRole('button', { name: /^Check/ }).click();
+    const [hit, ...missed] = await quiz
+      .locator('.key.hit, .key.missed')
+      .evaluateAll((keys) => keys.map((k) => Number(k.getAttribute('data-key'))).sort((a, b) => a - b));
+    expect(missed).toHaveLength(6);
+    expect(hit).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...missed)).toBeLessThan((hit ?? 0) + 12);
+    await quiz.getByRole('button', { name: /^Next/ }).click();
+  }
 });

@@ -28,13 +28,13 @@ function keyState(index: number, chroma: number, selected: ReadonlySet<number>, 
   if (isSelected) return solution.chromas.has(chroma) ? 'hit' : 'wrong';
   const chromaPlayedSomewhere = [...selected].some((k) => k % 12 === chroma);
   const missed = solution.chromas.has(chroma) && !chromaPlayedSomewhere;
-  return missed && displayKeyFor(chroma, solution.bass ?? solution.root) === index ? 'missed' : '';
+  return missed && displayKeyFor(chroma, solution.bass ?? solution.root, selected) === index ? 'missed' : '';
 }
 
 export function NotePicker({ selected, onToggle, solution, shown }: Props) {
   return (
     <Piano
-      label="Piano keys, two octaves: select notes"
+      label="Piano keys, three octaves: select notes"
       keyClass={({ index, chroma }) => keyState(index, chroma, selected, solution) || (!solution && shown?.includes(index) ? 'lit' : '')}
       {...(shown && { focusKeys: shown })}
       selected={selected}

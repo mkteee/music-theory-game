@@ -605,6 +605,10 @@ textarea {
   margin-left: auto;
 }
 
+.check .clear:disabled {
+  opacity: 0.45;
+}
+
 .choice mark {
   color: inherit;
   background: none;
@@ -683,7 +687,7 @@ textarea {
 
 /* Piano ------------------------------------------------------------------- */
 
-/* Two octaves = 14 white keys. On narrow screens the keyboard scrolls sideways
+/* Three octaves = 21 white keys. On narrow screens the keyboard scrolls sideways
    instead of shrinking keys below a comfortable touch size. */
 .piano-scroll {
   overflow-x: auto;
@@ -712,21 +716,22 @@ textarea {
 }
 
 .piano {
-  --white-w: calc(100% / 14);
-  --black-w: calc(100% / 14 * 0.6);
+  --white-w: calc(100% / 21);
+  --black-w: calc(100% / 21 * 0.6);
   position: relative;
   display: flex;
   height: 200px;
   width: 100%;
-  min-width: calc(14 * 37px);
+  min-width: calc(21 * 37px);
   max-width: 840px;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation; /* no double-tap zoom while tapping keys */
 }
 
+/* Smaller keys, so that two of the three octaves fit on a phone. */
 .piano.fit {
-  min-width: 0;
+  min-width: min(150%, 21 * 37px);
 }
 
 @media (max-width: 600px) {
@@ -759,8 +764,8 @@ textarea {
   font-weight: 600;
 }
 
-/* A gap marks where the second octave starts. */
-.key.white:nth-child(8) {
+/* A gap marks where the second and third octave start. */
+.key.white:nth-child(7n + 8) {
   border-left: 3px solid var(--surface);
 }
 

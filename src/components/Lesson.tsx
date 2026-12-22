@@ -120,7 +120,7 @@ function Examples({ examples }: { examples: readonly Example[] }) {
         ))}
       </div>
       <Piano
-        label="Piano, two octaves: tap to play"
+        label="Piano, three octaves: tap to play"
         focusKeys={current.keys}
         keyClass={({ index }) =>
           [keys.includes(index) && 'lit', index === root && 'root', sounding.has(index) && 'sounding']

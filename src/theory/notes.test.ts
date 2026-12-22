@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { chromaOf, chromasOfKeys, displayKeyFor, KEYBOARD_SIZE } from './notes';
 
-describe('two-octave keyboard', () => {
-  it('has 24 keys', () => {
-    expect(KEYBOARD_SIZE).toBe(24);
+describe('three-octave keyboard', () => {
+  it('has 36 keys', () => {
+    expect(KEYBOARD_SIZE).toBe(36);
   });
 
   it('maps keys in either octave to the same pitch class', () => {
     // B♭ (10) in octave 1 plus C (12), D♭ (13) in octave 2 = B♭, C, D♭
     expect(chromasOfKeys(new Set([10, 12, 13, 22]))).toEqual(new Set([10, 0, 1]));
+  });
+
+  it('places missed notes next to the selected ones', () => {
+    const c = chromaOf('C');
+    const e = chromaOf('E');
+    expect(displayKeyFor(e, c, new Set([12, 14]))).toBe(16);
+    expect(displayKeyFor(e, c, new Set([24, 26]))).toBe(28);
+    // One stray key doesn't move the run.
+    expect(displayKeyFor(e, c, new Set([2, 24, 26]))).toBe(28);
+    // A run from B in the last octave wouldn't fit.
+    for (let key = 0; key < KEYBOARD_SIZE; key++) {
+      expect(displayKeyFor(chromaOf('A'), chromaOf('B'), new Set([key]))).toBeLessThan(KEYBOARD_SIZE);
+    }
   });
 
   it('places missed notes on the run going up from the root', () => {

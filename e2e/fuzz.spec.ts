@@ -68,8 +68,8 @@ for (const seed of [1, 2, 3]) {
         } else {
           const notes = answerRight ? answer.chromas : answer.chromas.slice(1);
           for (const c of notes) {
-            // Use either octave: checking is by pitch class, unless the lowest note matters.
-            const octave = answer.bass !== undefined ? octaveFor(c, answer.bass) : random() < 0.5 ? 1 : 2;
+            // Use any octave: checking is by pitch class, unless the lowest note matters.
+            const octave = answer.bass !== undefined ? octaveFor(c, answer.bass) : Math.floor(random() * 3) + 1;
             await press(quiz.getByRole('button', { name: `${KEY_LABELS[c] ?? ''}, octave ${octave}`, exact: true }), touch);
           }
           if (!isMobile && random() < 0.5) await page.keyboard.press('Enter');

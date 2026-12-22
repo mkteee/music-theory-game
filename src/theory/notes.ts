@@ -56,7 +56,7 @@ export function prettyList(notes: readonly string[]): string {
 // pitch class is index % 12. Answers are still checked by pitch class.
 // ---------------------------------------------------------------------------
 
-export const KEYBOARD_OCTAVES = 2;
+export const KEYBOARD_OCTAVES = 3;
 export const KEYBOARD_SIZE = 12 * KEYBOARD_OCTAVES;
 
 /** Pitch classes covered by a set of selected physical keys. */
@@ -65,11 +65,17 @@ export function chromasOfKeys(keys: ReadonlySet<number>): Set<number> {
 }
 
 /**
- * Where to show a pitch class the player missed: on the run going up from the root
- * in the first octave (so B♭ minor reads B♭ C D♭ … A♭ left to right).
+ * Where to show a pitch class the player missed: on the run going up from the root (so B♭ minor
+ * reads B♭ C D♭ … A♭ left to right), in the octave where most of the selected keys are.
  */
-export function displayKeyFor(chroma: number, rootChroma: number): number {
-  return rootChroma + ((chroma - rootChroma + 12) % 12);
+export function displayKeyFor(chroma: number, rootChroma: number, selected: ReadonlySet<number> = new Set()): number {
+  let start = rootChroma;
+  let most = 0;
+  for (let root = rootChroma; root + 12 <= KEYBOARD_SIZE; root += 12) {
+    const count = [...selected].filter((k) => k >= root && k < root + 12).length;
+    if (count > most) [start, most] = [root, count];
+  }
+  return start + ((chroma - rootChroma + 12) % 12);
 }
 
 /** What a note does relative to the root, by interval. */
