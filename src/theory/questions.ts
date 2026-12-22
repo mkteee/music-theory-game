@@ -1,4 +1,5 @@
 import { Chord, Key, Note, Scale } from 'tonal';
+import { allowed, pickFormat, rootId, type QuestionFilter } from './filter';
 import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, role, sameChromas } from './notes';
 import { chordPhrase, midiOfKey, progressionPhrase, scalePhrase, transpose, type Phrase } from './phrases';
 import { MAX_STRENGTH, type Strengths } from './strength';
@@ -146,15 +147,24 @@ export function checkAnswer(question: Question, response: UserResponse): boolean
 }
 
 // ---------------------------------------------------------------------------
-// Root pools. Chosen so every scale/chord is spelled without double accidentals.
+// Root pools: all 12 pitch classes each, spelled so that no scale or chord needs double accidentals.
 // ---------------------------------------------------------------------------
 
 const MAJOR_ROOTS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 const MINOR_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'] as const;
-const DIM_ROOTS = ['C', 'C#', 'D', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B'] as const;
-const DORIAN_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'Eb', 'Bb', 'F#', 'C#'] as const;
-const PHRYGIAN_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'F#', 'C#', 'G#'] as const;
+const DIM_ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const DORIAN_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'Eb', 'Bb', 'F#', 'C#', 'G#'] as const;
+const PHRYGIAN_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb'] as const;
 const INTERVAL_ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
+/** What a question may draw on. */
+export interface Scope {
+  /** What is known so far, for topics that get harder over time. */
+  strengths?: Strengths;
+  filter?: QuestionFilter;
+}
+
+const pickRoot = (pool: readonly string[], filter: QuestionFilter, rng: Rng) => pick(allowed(pool, filter.root, rootId), rng);
 
 /** `count` options: the correct one plus distractors, deduplicated, in random order. */
 function buildOptions(correct: string, pool: readonly string[], rng: Rng, count = 4): string[] {
@@ -232,14 +242,14 @@ interface ScaleSpec {
  * A scale question in one of two formats, always about the whole scale: play it on the
  * keyboard, or recognise its spelling in text form (no keyboard needed).
  */
-function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
+function scaleQuestion(spec: ScaleSpec, rng: Rng, filter: QuestionFilter): Question {
   const { topicId, root, type, name, rule } = spec;
   const notes = Scale.get(`${root} ${type}`).notes;
   const explanation = `${name}: ${prettyList(notes)}. ${rule}`;
   const sound = scalePhrase(notes);
   const spelled = (ns: readonly string[]) => ns.map(pretty).join(' ');
 
-  if (rng() < 0.5) {
+  if (pickFormat({ piano: 1, text: 1 }, filter, rng) === 'piano') {
     return {
       topicId,
       item: name,
@@ -275,8 +285,8 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
   };
 }
 
-function majorScaleQuestion(rng: Rng): Question {
-  const root = pick(MAJOR_ROOTS, rng);
+function majorScaleQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const root = pickRoot(MAJOR_ROOTS, filter, rng);
   return scaleQuestion(
     {
       topicId: 'major-scales',
@@ -286,11 +296,12 @@ function majorScaleQuestion(rng: Rng): Question {
       rule: 'Step pattern W-W-H-W-W-W-H (W = whole step, H = half step).',
     },
     rng,
+    filter,
   );
 }
 
-function minorScaleQuestion(rng: Rng): Question {
-  const root = pick(MINOR_ROOTS, rng);
+function minorScaleQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const root = pickRoot(MINOR_ROOTS, filter, rng);
   return scaleQuestion(
     {
       topicId: 'minor-scales',
@@ -300,10 +311,11 @@ function minorScaleQuestion(rng: Rng): Question {
       rule: 'Natural minor, step pattern W-H-W-W-H-W-W. Compared to major: ♭3, ♭6 and ♭7.',
     },
     rng,
+    filter,
   );
 }
 
-const INTERVALS = [
+export const INTERVALS = [
   { name: '2m', label: 'minor 2nd', semitones: 1, character: 'It rubs: this is the tense half step of Phrygian.' },
   { name: '2M', label: 'major 2nd', semitones: 2, character: 'A plain step, as in most scale runs.' },
   { name: '3m', label: 'minor 3rd', semitones: 3, character: 'Dark: it makes a chord minor.' },
@@ -320,10 +332,11 @@ const INTERVALS = [
 const hasDoubleAccidental = (note: string) => note.includes('##') || note.includes('bb');
 const inSemitones = (n: number) => `${n} semitone${n === 1 ? '' : 's'}`;
 
-function intervalQuestion(rng: Rng): Question {
-  const root = pick(INTERVAL_ROOTS, rng);
+function intervalQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const chosen = allowed(INTERVALS, filter.interval, (i) => i.name);
+  const interval = pick(chosen, rng);
+  const root = pick(INTERVAL_ROOTS.filter((r) => !hasDoubleAccidental(Note.transpose(r, interval.name))), rng);
   const usable = INTERVALS.filter((i) => !hasDoubleAccidental(Note.transpose(root, i.name)));
-  const interval = pick(usable, rng);
   const noteOf = (i: (typeof INTERVALS)[number]) => pretty(Note.transpose(root, i.name));
   // Both notes one after the other, then together.
   const soundOf = (i: (typeof INTERVALS)[number]) => chordPhrase([root, Note.transpose(root, i.name)]);
@@ -334,11 +347,13 @@ function intervalQuestion(rng: Rng): Question {
     explanation: `A ${interval.label} is ${inSemitones(interval.semitones)}: ${root} → ${target}. ${interval.character}`,
     sound: soundOf(interval),
   };
-  const labels = INTERVALS.map((i) => i.label);
-  const roll = rng();
+  // Only the chosen ones: others could be ruled out right away.
+  const labels = chosen.map((i) => i.label);
+  const several = chosen.length > 1;
+  const format = pickFormat({ text: 0.4, piano: 0.3, ear: several ? 0.3 : 0 }, filter, rng);
 
   // Name it from the notes.
-  if (roll < 0.2) {
+  if (format === 'text' && several && rng() < 0.5) {
     return {
       ...base,
       prompt: `What is the interval from ${root} up to ${target}?`,
@@ -357,7 +372,7 @@ function intervalQuestion(rng: Rng): Question {
   }
 
   // Name the upper note. All options have distinct semitone counts, so none is an enharmonic twin of the answer.
-  if (roll < 0.4) {
+  if (format === 'text') {
     const whyNot = Object.fromEntries(
       usable
         .filter((i) => i !== interval)
@@ -374,7 +389,7 @@ function intervalQuestion(rng: Rng): Question {
   }
 
   // Build it on the piano.
-  if (roll < 0.7) {
+  if (format === 'piano') {
     return {
       ...base,
       prompt: `Build a ${interval.label}: select ${root} and the note above it.`,
@@ -466,16 +481,16 @@ function relativeKeyQuestion(rng: Rng): Question {
   };
 }
 
-const TRIAD_TYPES = [
+export const TRIAD_TYPES = [
   { symbol: '', name: 'major', roots: MAJOR_ROOTS, recipe: 'root + major 3rd (4 semitones) + perfect 5th (7)', weight: 2 },
   { symbol: 'm', name: 'minor', roots: MINOR_ROOTS, recipe: 'root + minor 3rd (3 semitones) + perfect 5th (7)', weight: 2 },
   { symbol: 'dim', name: 'diminished', roots: DIM_ROOTS, recipe: 'root + minor 3rd (3) + diminished 5th (6)', weight: 1 },
 ] as const;
 
-function triadQuestion(rng: Rng): Question {
-  const weighted = TRIAD_TYPES.flatMap((t) => Array<typeof t>(t.weight).fill(t));
+function triadQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const weighted = allowed(TRIAD_TYPES, filter.type, (t) => t.name).flatMap((t) => Array<typeof t>(t.weight).fill(t));
   const type = pick(weighted, rng);
-  const root = pick(type.roots, rng);
+  const root = pickRoot(type.roots, filter, rng);
   const notes = Chord.get(`${root}${type.symbol}`).notes;
   return {
     topicId: 'triads',
@@ -491,18 +506,19 @@ const MINOR_NUMERALS = ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'] as const;
 const MAJOR_NUMERALS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'] as const;
 const DEGREE_NAMES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'] as const;
 
-function keyTriads(rng: Rng): { keyName: string; triads: string[]; numerals: readonly string[] } {
+function keyTriads(rng: Rng, filter: QuestionFilter): { keyName: string; triads: string[]; numerals: readonly string[] } {
   // Minor keys twice as often: that's where most techno lives.
-  if (rng() < 2 / 3) {
-    const root = pick(MINOR_ROOTS, rng);
+  const mode = pick(allowed(['minor', 'minor', 'major'], filter.type, (m) => m), rng);
+  if (mode === 'minor') {
+    const root = pickRoot(MINOR_ROOTS, filter, rng);
     return { keyName: `${pretty(root)} minor`, triads: [...Key.minorKey(root).natural.triads], numerals: MINOR_NUMERALS };
   }
-  const root = pick(MAJOR_ROOTS, rng);
+  const root = pickRoot(MAJOR_ROOTS, filter, rng);
   return { keyName: `${pretty(root)} major`, triads: [...Key.majorKey(root).triads], numerals: MAJOR_NUMERALS };
 }
 
-function chordsInKeyQuestion(rng: Rng): Question {
-  const { keyName, triads, numerals } = keyTriads(rng);
+function chordsInKeyQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const { keyName, triads, numerals } = keyTriads(rng, filter);
   const overview = triads.map((t, i) => `${numerals[i] ?? ''} ${pretty(t)}`).join(' · ');
 
   if (rng() < 0.6) {
@@ -566,10 +582,12 @@ const MODE_FACTS = [
   { mode: 'Lydian', clue: 'major with a raised 4th' },
 ] as const;
 
-function modeQuestion(rng: Rng): Question {
-  const roll = rng();
-  if (roll < 0.4) {
-    const root = pick(DORIAN_ROOTS, rng);
+function modeQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  // Facts about modes are text and belong to no key.
+  const facts = !filter.root?.length && pickFormat({ piano: 0.4, text: 0.6 }, filter, rng) === 'text' && rng() < 1 / 3;
+  const type = pick(allowed(['Dorian', 'Phrygian'], filter.type, (t) => t), rng);
+  if (!facts && type === 'Dorian') {
+    const root = pickRoot(DORIAN_ROOTS, filter, rng);
     return scaleQuestion(
       {
         topicId: 'modes',
@@ -579,10 +597,11 @@ function modeQuestion(rng: Rng): Question {
         rule: 'Minor with a raised 6th: brighter, groovy minor (think deep/dub techno chords).',
       },
       rng,
+      filter,
     );
   }
-  if (roll < 0.8) {
-    const root = pick(PHRYGIAN_ROOTS, rng);
+  if (!facts) {
+    const root = pickRoot(PHRYGIAN_ROOTS, filter, rng);
     return scaleQuestion(
       {
         topicId: 'modes',
@@ -592,9 +611,10 @@ function modeQuestion(rng: Rng): Question {
         rule: 'Minor with a flat 2nd: the dark, tense half-step above the root heard in a lot of hard and industrial techno.',
       },
       rng,
+      filter,
     );
   }
-  const fact = pick(MODE_FACTS, rng);
+  const fact = pick(allowed(MODE_FACTS, filter.type, (f) => f.mode), rng);
   return {
     topicId: 'modes',
     item: fact.mode,
@@ -615,17 +635,22 @@ function modeQuestion(rng: Rng): Question {
 }
 
 /** Octave shifts from the middle one: the same note should be recognised high and low. */
-const EAR_OCTAVES = [-12, 0, 12] as const;
+export const EAR_OCTAVES = [
+  { id: 'low', label: 'Low', shift: -12 },
+  { id: 'middle', label: 'Middle', shift: 0 },
+  { id: 'high', label: 'High', shift: 12 },
+] as const;
 /** All 12 keys. Black ones carry both names, as nothing tells them apart by ear. */
 const EAR_NOTES = PIANO_KEYS.map((key) => key.label.replace(' ', '/'));
 
 /** One note without any reference; its octave doesn't matter for the answer. */
-function noteByEarQuestion(rng: Rng): Question {
-  const note = pick(EAR_NOTES, rng);
-  const octave = pick(EAR_OCTAVES, rng);
+function noteByEarQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const pool = allowed(EAR_NOTES, filter.keys, (n) => (n.length > 1 ? 'black' : 'white'));
+  const note = pick(pool, rng);
+  const octave = pick(allowed(EAR_OCTAVES, filter.octave, (o) => o.id), rng).shift;
   const keyOf = (n: string) => EAR_NOTES.indexOf(n);
   const soundOf = (n: string): Phrase => [[midiOfKey(keyOf(n)) + octave]];
-  const options = buildOptions(note, EAR_NOTES, rng).sort((a, b) => keyOf(a) - keyOf(b));
+  const options = buildOptions(note, pool, rng).sort((a, b) => keyOf(a) - keyOf(b));
   const compare = (option: string) => {
     const distance = keyOf(option) - keyOf(note);
     const semitones = Math.abs(distance);
@@ -648,7 +673,7 @@ function noteByEarQuestion(rng: Rng): Question {
 }
 
 // Typical minor-key loops, as degrees (0 = i). All have four chords, so the length gives nothing away.
-const PROGRESSIONS = [
+export const PROGRESSIONS = [
   [0, 5, 6, 0],
   [0, 6, 5, 6],
   [0, 5, 2, 6],
@@ -663,10 +688,10 @@ const STAB_TYPES = [
   { symbol: 'm9', name: 'minor 9', recipe: 'a minor triad plus the ♭7 and the 9th (the 2nd, an octave up)' },
 ] as const;
 
-const numeralsOf = (p: Progression) => p.map((degree) => MINOR_NUMERALS[degree]).join(' – ');
+export const numeralsOf = (p: Progression) => p.map((degree) => MINOR_NUMERALS[degree]).join(' – ');
 
-function stabQuestion(rng: Rng): Question {
-  const root = pick(MINOR_ROOTS, rng);
+function stabQuestion(rng: Rng, filter: QuestionFilter): Question {
+  const root = pickRoot(MINOR_ROOTS, filter, rng);
   const type = pick(STAB_TYPES, rng);
   const notes = Chord.get(`${root}${type.symbol}`).notes;
   const name = `${pretty(root)} ${type.name}`;
@@ -680,23 +705,26 @@ function stabQuestion(rng: Rng): Question {
   };
 }
 
-function progressionQuestion(rng: Rng): Question {
-  const roll = rng();
-  if (roll < 0.2) return stabQuestion(rng);
+function progressionQuestion(rng: Rng, { filter = {} }: Scope): Question {
+  const loops = allowed(PROGRESSIONS, filter.loop, numeralsOf);
+  // Stabs belong to no loop: once loops are chosen, stabs have to be chosen as well.
+  const stabs = !filter.loop?.length || filter.format?.includes('stab');
+  const format = pickFormat({ piano: 0.35, text: 0.2, ear: loops.length > 1 ? 0.25 : 0, stab: stabs ? 0.2 : 0 }, filter, rng);
+  if (format === 'stab') return stabQuestion(rng, filter);
 
-  const root = pick(MINOR_ROOTS, rng);
+  const root = pickRoot(MINOR_ROOTS, filter, rng);
   const keyName = `${pretty(root)} minor`;
   const triads = Key.minorKey(root).natural.triads;
   const chordAt = (degree: number) => triads[degree] ?? '';
   const chordsOf = (p: Progression) => p.map((degree) => pretty(chordAt(degree))).join(' – ');
   const soundOf = (p: Progression) => progressionPhrase(p.map((degree) => Chord.get(chordAt(degree)).notes));
 
-  const played = pick(PROGRESSIONS, rng);
+  const played = pick(loops, rng);
   const numerals = numeralsOf(played);
   const sound = soundOf(played);
   const summary = `${numerals} in ${keyName}: ${chordsOf(played)}.`;
 
-  if (roll < 0.55) {
+  if (format === 'piano') {
     const degree = pick(played, rng);
     const chord = chordAt(degree);
     const notes = Chord.get(chord).notes;
@@ -712,8 +740,9 @@ function progressionQuestion(rng: Rng): Question {
     };
   }
 
-  const others = shuffle(PROGRESSIONS.filter((p) => p !== played), rng).slice(0, 3);
-  if (roll < 0.75) {
+  // By ear, only the chosen loops are options: others could be ruled out right away.
+  const others = shuffle((format === 'ear' ? loops : PROGRESSIONS).filter((p) => p !== played), rng).slice(0, 3);
+  if (format === 'text') {
     return {
       topicId: 'progressions',
       item: keyName,
@@ -751,26 +780,22 @@ function progressionQuestion(rng: Rng): Question {
 }
 
 // In the order they are introduced.
-const EAR_CHORDS = [
+export const EAR_CHORDS = [
   { label: 'Minor', symbol: 'm', recipe: 'root, ♭3 and 5th', hint: 'dark, because of the minor 3rd in the middle' },
   { label: 'Major', symbol: '', recipe: 'root, 3rd and 5th', hint: 'bright, because of the major 3rd in the middle' },
   { label: 'Minor 7', symbol: 'm7', recipe: 'root, ♭3, 5th and ♭7', hint: 'still dark, but softer than plain minor' },
   { label: 'Minor 9', symbol: 'm9', recipe: 'root, ♭3, 5th, ♭7 and 9th', hint: 'the widest and dreamiest one, with the 9th on top' },
 ] as const;
 
-/** Minor and major first. Each further chord joins once all before it are solid, and then stays. */
-function chordsHeardSoFar(strengths: Strengths) {
-  let count = 2;
-  while (count < EAR_CHORDS.length) {
-    const introduced = EAR_CHORDS.slice(count).some((c) => c.label in strengths);
-    if (!introduced && !EAR_CHORDS.slice(0, count).every((c) => strengths[c.label] === MAX_STRENGTH)) break;
-    count++;
-  }
-  return EAR_CHORDS.slice(0, count);
+/** The first two, plus every chord trained before. Once all of those are solid, the next one joins. */
+function chordsIntroduced<T extends { label: string }>(chords: readonly T[], strengths: Strengths): readonly T[] {
+  const known = chords.filter((c, i) => i < 2 || c.label in strengths);
+  const next = known.every((c) => strengths[c.label] === MAX_STRENGTH) ? chords.find((c) => !known.includes(c)) : undefined;
+  return chords.filter((c) => known.includes(c) || c === next);
 }
 
-function chordByEarQuestion(rng: Rng, strengths: Strengths): Question {
-  const chords = chordsHeardSoFar(strengths);
+function chordByEarQuestion(rng: Rng, { strengths = {}, filter = {} }: Scope): Question {
+  const chords = filter.type?.length ? allowed(EAR_CHORDS, filter.type, (c) => c.label) : chordsIntroduced(EAR_CHORDS, strengths);
   const played = pick(chords, rng);
   const root = pick(played.symbol === '' ? MAJOR_ROOTS : MINOR_ROOTS, rng);
   const octave = pick([-12, 0], rng);
@@ -802,7 +827,7 @@ function chordByEarQuestion(rng: Rng, strengths: Strengths): Question {
   };
 }
 
-const GENERATORS: Record<TopicId, (rng: Rng, strengths: Strengths) => Question> = {
+const GENERATORS: Record<TopicId, (rng: Rng, scope: Scope) => Question> = {
   'major-scales': majorScaleQuestion,
   'minor-scales': minorScaleQuestion,
   intervals: intervalQuestion,
@@ -815,7 +840,6 @@ const GENERATORS: Record<TopicId, (rng: Rng, strengths: Strengths) => Question> 
   'chords-by-ear': chordByEarQuestion,
 };
 
-/** `strengths`: what is known so far, for topics that get harder over time. */
-export function generateQuestion(topicId: TopicId, rng: Rng = Math.random, strengths: Strengths = {}): Question {
-  return GENERATORS[topicId](rng, strengths);
+export function generateQuestion(topicId: TopicId, rng: Rng = Math.random, scope: Scope = {}): Question {
+  return GENERATORS[topicId](rng, scope);
 }

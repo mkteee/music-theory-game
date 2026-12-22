@@ -195,7 +195,7 @@ describe('intervals', () => {
 
 describe('chords by ear', () => {
   const optionsWith = (strengths: Record<string, number>) => {
-    const q = generateQuestion('chords-by-ear', seededRng(1), strengths);
+    const q = generateQuestion('chords-by-ear', seededRng(1), { strengths });
     return q.answer.kind === 'choice' ? q.answer.options : [];
   };
 
@@ -208,7 +208,8 @@ describe('chords by ear', () => {
 
   it('keeps a chord that was introduced, even after a mistake', () => {
     expect(optionsWith({ Minor: 0, Major: 5, 'Minor 7': 0 })).toEqual(['Minor', 'Major', 'Minor 7']);
-    expect(optionsWith({ Minor: 0, 'Minor 9': 1 })).toHaveLength(4);
+    // Met through the Customize screen: doesn't drag in minor 7, which wasn't.
+    expect(optionsWith({ Minor: 0, 'Minor 9': 1 })).toEqual(['Minor', 'Major', 'Minor 9']);
   });
 
   it('plays the chord that is the answer, all notes at once', () => {
@@ -216,7 +217,7 @@ describe('chords by ear', () => {
     const shapes: Record<string, number[]> = { Minor: [0, 3, 7], Major: [0, 4, 7], 'Minor 7': [0, 3, 7, 10], 'Minor 9': [0, 3, 7, 10, 14] };
     const all = { Minor: 5, Major: 5, 'Minor 7': 5, 'Minor 9': 5 };
     for (let i = 0; i < 300; i++) {
-      const q = generateQuestion('chords-by-ear', rng, all);
+      const q = generateQuestion('chords-by-ear', rng, { strengths: all });
       const [chord = []] = q.listen?.prompt ?? [];
       expect(chord.map((n) => n - (chord[0] ?? 0))).toEqual(shapes[q.item]);
       expect(q.sound.at(-1)).toEqual(chord);

@@ -38,6 +38,30 @@ describe('nextQuestion', () => {
   });
 });
 
+describe('nextQuestion with a filter', () => {
+  it('keeps favouring weak items', () => {
+    const rng = seededRng(3);
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < 1000; i++) {
+      const { item } = nextQuestion('minor-scales', { 'F minor': 0, 'E minor': 5 }, undefined, rng, { root: ['E', 'F'] });
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    expect(Object.keys(counts).sort()).toEqual(['E minor', 'F minor']);
+    expect(counts['F minor']).toBeGreaterThan((counts['E minor'] ?? 0) * 5);
+  });
+
+  it('alternates how a single item is asked', () => {
+    const rng = seededRng(4);
+    let previous = nextQuestion('minor-scales', {}, undefined, rng, { root: ['F'] });
+    for (let i = 0; i < 10; i++) {
+      const q = nextQuestion('minor-scales', {}, previous, rng, { root: ['F'] });
+      expect(q.item).toBe('F minor');
+      expect(q.prompt).not.toBe(previous.prompt);
+      previous = q;
+    }
+  });
+});
+
 describe('strength', () => {
   it('drops to zero on a miss and recovers step by step', () => {
     expect(strengthAfter(undefined, true)).toBe(3);

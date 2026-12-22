@@ -1,5 +1,7 @@
 import { MAX_STRENGTH, type Strengths } from '../theory/strength';
 import { strengthAfter } from './repetition';
+import type { QuestionFilter } from '../theory/filter';
+import { cleanFilter, isFiltered } from '../theory/filterGroups';
 import { TOPICS, type TopicId } from '../theory/questions';
 
 export const STORAGE_KEY = 'technotheory.progress.v1';
@@ -24,6 +26,8 @@ export interface Progress {
   items: Partial<Record<TopicId, Strengths>>;
   /** Topics whose lesson was opened; it only opens by itself the first time. */
   lessonsSeen: readonly TopicId[];
+  /** Per topic, the last choice on its Customize screen. */
+  filters: Partial<Record<TopicId, QuestionFilter>>;
 }
 
 export function emptyProgress(): Progress {
@@ -39,6 +43,7 @@ export function emptyProgress(): Progress {
     topics: {},
     items: {},
     lessonsSeen: [],
+    filters: {},
   };
 }
 
@@ -218,6 +223,15 @@ export function decodeProgress(raw: string): Progress | null {
   const seen: unknown = d.lessonsSeen;
   const lessonsSeen = Array.isArray(seen) ? TOPICS.map((t) => t.id).filter((id) => seen.includes(id)) : [];
 
+  const filters: Progress['filters'] = {};
+  const rawFilters = d.filters;
+  if (typeof rawFilters === 'object' && rawFilters !== null) {
+    for (const { id } of TOPICS) {
+      const filter = cleanFilter(id, (rawFilters as Record<string, unknown>)[id]);
+      if (isFiltered(filter)) filters[id] = filter;
+    }
+  }
+
   return {
     version: 1,
     xp: d.xp as number,
@@ -230,6 +244,7 @@ export function decodeProgress(raw: string): Progress | null {
     topics,
     items,
     lessonsSeen,
+    filters,
   };
 }
 

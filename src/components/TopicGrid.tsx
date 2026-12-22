@@ -1,14 +1,16 @@
 import { levelForXp, type Progress } from '../game/progress';
 import { weakSpots } from '../game/repetition';
+import { FILTER_GROUPS } from '../theory/filterGroups';
 import { TOPICS, type TopicId } from '../theory/questions';
 
 interface Props {
   progress: Progress;
   onStart: (topicId: TopicId) => void;
   onLesson: (topicId: TopicId) => void;
+  onCustomize: (topicId: TopicId) => void;
 }
 
-export function TopicGrid({ progress, onStart, onLesson }: Props) {
+export function TopicGrid({ progress, onStart, onLesson, onCustomize }: Props) {
   const level = levelForXp(progress.xp);
   return (
     <section>
@@ -40,14 +42,16 @@ export function TopicGrid({ progress, onStart, onLesson }: Props) {
                 </span>
                 {weak.length > 0 && <span className="weak">Needs work: {weak.join(', ')}</span>}
               </button>
-              <button
-                type="button"
-                className="topic-lesson"
-                aria-label={`Open lesson: ${topic.title}`}
-                onClick={() => { onLesson(topic.id); }}
-              >
-                Lesson
-              </button>
+              <div className="topic-actions">
+                <button type="button" aria-label={`Open lesson: ${topic.title}`} onClick={() => { onLesson(topic.id); }}>
+                  Lesson
+                </button>
+                {!locked && FILTER_GROUPS[topic.id] && (
+                  <button type="button" aria-label={`Customize: ${topic.title}`} onClick={() => { onCustomize(topic.id); }}>
+                    Customize
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

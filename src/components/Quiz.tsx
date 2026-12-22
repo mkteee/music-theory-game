@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { play, setMuted } from '../audio/player';
 import { useMuted } from '../audio/useMuted';
 import { applyAnswer, localDay, levelForXp, type Progress } from '../game/progress';
-import { nextQuestion } from '../game/repetition';
+import { nextInSession, sessionScope, sessionTitle, type Session } from '../game/session';
 import { mistakeFeedback } from '../theory/feedback';
 import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
 import { midiOfKey } from '../theory/phrases';
-import { checkAnswer, getTopic, type TopicId, type UserResponse } from '../theory/questions';
+import { checkAnswer, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
 import { Lesson } from './Lesson';
 import { NotePicker } from './NotePicker';
@@ -14,7 +14,7 @@ import { NotePicker } from './NotePicker';
 const ROUND_LENGTH = 10;
 
 interface Props {
-  topicId: TopicId;
+  session: Session;
   progress: Progress;
   onProgress: (progress: Progress) => void;
   onAgain: () => void;
@@ -29,9 +29,9 @@ interface Feedback {
   mistakes: string[];
 }
 
-export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) {
-  const topic = getTopic(topicId);
-  const [question, setQuestion] = useState(() => nextQuestion(topicId, progress.items[topicId]));
+export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) {
+  const [question, setQuestion] = useState(() => nextInSession(session, progress));
+  const scope = sessionScope(session);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
       const correct = checkAnswer(question, response);
       play(question.sound);
       const newCombo = correct ? combo + 1 : 0;
-      const result = applyAnswer(progress, { topicId, item: question.item, correct, combo: newCombo, today: localDay(new Date()) });
+      const result = applyAnswer(progress, { topicId: question.topicId, item: question.item, correct, combo: newCombo, today: localDay(new Date()) });
       onProgress(result.progress);
       setCombo(newCombo);
       setFeedback({
@@ -67,7 +67,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         bestCombo: Math.max(r.bestCombo, newCombo),
       }));
     },
-    [feedback, question, combo, progress, topicId, onProgress],
+    [feedback, question, combo, progress, onProgress],
   );
 
   const next = useCallback(() => {
@@ -76,11 +76,11 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
       return;
     }
     setIndex(index + 1);
-    setQuestion(nextQuestion(topicId, progress.items[topicId], question));
+    setQuestion(nextInSession(session, progress, question));
     setSelected(new Set());
     setPicked(null);
     setFeedback(null);
-  }, [index, topicId, question, progress]);
+  }, [index, session, question, progress]);
 
   const pick = useCallback(
     (option: string) => {
@@ -135,7 +135,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
 
   if (lessonOpen) {
     const close = () => { setLessonOpen(false); };
-    return <Lesson topicId={topicId} doneLabel="Question" onDone={close} exitLabel="Question" onExit={close} />;
+    return <Lesson topicId={question.topicId} doneLabel="Question" onDone={close} exitLabel="Question" onExit={close} />;
   }
 
   const { answer } = question;
@@ -146,7 +146,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
           ← Topics
         </button>
         <span className="muted">
-          {index + 1}/{ROUND_LENGTH} · {topic.title}
+          {index + 1}/{ROUND_LENGTH} · {sessionTitle(session)}
         </span>
         <span className={combo >= 3 ? 'combo on' : 'combo'}>{combo}× combo</span>
       </div>
@@ -154,6 +154,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
       </div>
 
+      {scope && <p className="scope muted">Custom: {scope}</p>}
       <h2 className="prompt">{question.prompt}</h2>
 
       {question.listen && !feedback && (

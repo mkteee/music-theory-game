@@ -1,4 +1,5 @@
 import { generateQuestion, type Question, type TopicId } from '../theory/questions';
+import type { QuestionFilter } from '../theory/filter';
 import type { Rng } from '../theory/random';
 import { MAX_STRENGTH, type Strengths } from '../theory/strength';
 
@@ -28,13 +29,23 @@ function repeats(q: Question, previous: Question | undefined): boolean {
 }
 
 /** A question for the topic, favouring weak items and avoiding the same one twice in a row. */
-export function nextQuestion(topicId: TopicId, strengths: Strengths = {}, previous?: Question, rng: Rng = Math.random): Question {
+export function nextQuestion(
+  topicId: TopicId,
+  strengths: Strengths = {},
+  previous?: Question,
+  rng: Rng = Math.random,
+  filter: QuestionFilter = {},
+): Question {
   // Draw at random and accept in proportion to the weight, so generators need no knowledge of this.
+  let spare: Question | undefined;
   for (let i = 0; i < 200; i++) {
-    const q = generateQuestion(topicId, rng, strengths);
-    if (!repeats(q, previous) && rng() * MAX_WEIGHT < weightOf(strengths[q.item])) return q;
+    const q = generateQuestion(topicId, rng, { strengths, filter });
+    if (repeats(q, previous)) {
+      // A narrow filter may leave a single item: then at least vary how it is asked.
+      if (q.prompt !== previous?.prompt) spare ??= q;
+    } else if (rng() * MAX_WEIGHT < weightOf(strengths[q.item])) return q;
   }
-  return generateQuestion(topicId, rng, strengths);
+  return spare ?? generateQuestion(topicId, rng, { strengths, filter });
 }
 
 /** Items that were missed and not yet answered correctly twice since, weakest first. */

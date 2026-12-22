@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { releaseAudio, unlockAudio } from './audio/player';
+import { Customize } from './components/Customize';
 import { Header } from './components/Header';
 import { Lesson } from './components/Lesson';
 import { ProgressPanel } from './components/ProgressPanel';
@@ -8,13 +9,19 @@ import { Settings } from './components/Settings';
 import { TopicGrid } from './components/TopicGrid';
 import { levelForXp, loadProgress, saveProgress, type Progress } from './game/progress';
 import { protectStorage } from './game/protectStorage';
+import type { Session } from './game/session';
 import { mirrorTrainingState } from './reminder/trainingState';
 import { getTopic, type TopicId } from './theory/questions';
 
 /** Lesson, quiz and settings screens share one history entry above the topic list. */
 const isInnerEntry = () => (window.history.state as { inner?: boolean } | null)?.inner === true;
 
-type Screen = { name: 'home' } | { name: 'settings' } | { name: 'lesson'; topicId: TopicId } | { name: 'quiz'; topicId: TopicId; round: number };
+type Screen =
+  | { name: 'home' }
+  | { name: 'settings' }
+  | { name: 'lesson'; topicId: TopicId }
+  | { name: 'customize'; topicId: TopicId }
+  | { name: 'quiz'; session: Session; round: number };
 
 export function App() {
   const [progress, setProgress] = useState<Progress>(() => loadProgress(window.localStorage));
@@ -46,19 +53,25 @@ export function App() {
     return () => { window.removeEventListener('popstate', onPopState); };
   }, []);
 
-  const startQuiz = (topicId: TopicId) => {
-    unlockAudio();
+  const openInner = (next: Screen) => {
     if (!isInnerEntry()) window.history.pushState({ inner: true }, '');
-    setScreen({ name: 'quiz', topicId, round: 0 });
+    setScreen(next);
   };
+
+  const startSession = (session: Session) => {
+    unlockAudio();
+    openInner({ name: 'quiz', session, round: 0 });
+  };
+
+  // From the topic list a round is always mixed, whatever was customized before.
+  const startQuiz = (topicId: TopicId) => { startSession({ kind: 'topic', topicId, filter: {} }); };
 
   const openLesson = (topicId: TopicId) => {
     unlockAudio();
-    if (!isInnerEntry()) window.history.pushState({ inner: true }, '');
     if (!progress.lessonsSeen.includes(topicId)) {
       setProgress({ ...progress, lessonsSeen: [...progress.lessonsSeen, topicId] });
     }
-    setScreen({ name: 'lesson', topicId });
+    openInner({ name: 'lesson', topicId });
   };
 
   // The lesson comes up by itself the first time only.
@@ -69,10 +82,7 @@ export function App() {
 
   const isUnlocked = (topicId: TopicId) => levelForXp(progress.xp) >= getTopic(topicId).unlockLevel;
 
-  const openSettings = () => {
-    window.history.pushState({ inner: true }, '');
-    setScreen({ name: 'settings' });
-  };
+  const openSettings = () => { openInner({ name: 'settings' }); };
 
   const goHome = () => {
     // Pop our own history entry if there is one; popstate then switches the screen.
@@ -91,9 +101,21 @@ export function App() {
               progress={progress}
               onStart={startTopic}
               onLesson={openLesson}
+              onCustomize={(topicId) => { openInner({ name: 'customize', topicId }); }}
             />
             <ProgressPanel progress={progress} />
           </>
+        )}
+        {screen.name === 'customize' && (
+          <Customize
+            topicId={screen.topicId}
+            initial={progress.filters[screen.topicId] ?? {}}
+            onStart={(filter) => {
+              setProgress({ ...progress, filters: { ...progress.filters, [screen.topicId]: filter } });
+              startSession({ kind: 'topic', topicId: screen.topicId, filter });
+            }}
+            onExit={goHome}
+          />
         )}
         {screen.name === 'lesson' && (
           <Lesson
@@ -109,8 +131,8 @@ export function App() {
         {screen.name === 'quiz' && (
           <Quiz
             // A new key restarts the round with fresh state.
-            key={`${screen.topicId}-${screen.round}`}
-            topicId={screen.topicId}
+            key={screen.round}
+            session={screen.session}
             progress={progress}
             onProgress={setProgress}
             onAgain={() => { setScreen({ ...screen, round: screen.round + 1 }); }}

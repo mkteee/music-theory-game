@@ -198,12 +198,16 @@ textarea {
   border-color: transparent;
 }
 
-.topic-lesson {
-  min-height: 44px;
-  text-align: left;
-  background: none;
-  border: none;
+.topic-actions {
+  display: flex;
+  justify-content: space-between;
   border-top: 1px solid var(--border);
+}
+
+.topic-actions button {
+  min-height: 44px;
+  background: none;
+  border-color: transparent;
   border-radius: 0 0 12px 12px;
   color: var(--accent);
   font-size: 0.9rem;
@@ -588,4 +592,39 @@ textarea {
 .key.wrong {
   color: #2a0c10 !important;
   background: var(--bad) !important;
+}
+
+/* Customize --------------------------------------------------------------- */
+
+h3 {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+}
+
+/* Reserved, so the buttons below don't jump when a hint appears. */
+.customize [role='status'] {
+  min-height: 2.6em;
+  margin-top: 1.5rem;
+}
+
+.scope {
+  margin: 0.75rem 0 0;
 }
