@@ -1,7 +1,7 @@
 import type { Phrase } from '../theory/phrases';
 
 const STORAGE_KEY = 'technotheory.sound.v1';
-const STEP_SECONDS = 0.32;
+export const STEP_SECONDS = 0.32;
 const NOTE_SECONDS = 0.55;
 
 // Not in TypeScript's DOM types: so far only Safari has the Audio Session API.

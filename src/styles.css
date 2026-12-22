@@ -233,13 +233,29 @@ textarea {
 .topic {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  text-align: left;
-  padding: 1rem;
   background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
-.topic.locked {
+.topic-start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1rem;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+}
+
+.topic-lesson {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: 0 1rem 1rem;
+}
+
+.topic.locked .topic-start {
   opacity: 0.45;
 }
 
@@ -322,6 +338,33 @@ textarea {
 
 .sounds button {
   min-height: 44px;
+}
+
+.lesson-text {
+  max-width: 62ch;
+  line-height: 1.6;
+}
+
+.lesson-nav {
+  justify-content: flex-end;
+}
+
+.lesson-nav button,
+.skip,
+.open-lesson {
+  min-height: 44px;
+}
+
+.open-lesson {
+  margin-left: 0.75rem;
+}
+
+.example.current {
+  border-color: var(--accent);
+}
+
+.caption {
+  font-weight: 600;
 }
 
 .back,
@@ -523,6 +566,24 @@ textarea {
   padding: 0 0 0.4rem;
   line-height: 1.2;
   text-align: center;
+}
+
+.key.lit {
+  background: color-mix(in srgb, var(--accent) 45%, #e8e8f0);
+}
+
+.key.black.lit {
+  background: color-mix(in srgb, var(--accent) 55%, #1a1a22);
+  color: #fff;
+}
+
+.key.lit.root {
+  box-shadow: inset 0 -6px 0 var(--accent-2);
+}
+
+.key.sounding {
+  background: var(--accent-2) !important;
+  color: #fff !important;
 }
 
 .key.selected {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { startTopic } from './app';
 import { forgetNotes, notesOfQuestion, recordNotes } from './audio';
 import { solve } from './solver';
 
@@ -47,7 +48,7 @@ for (const seed of [1, 2, 3]) {
     const quiz = page.locator('section.quiz');
     for (let round = 0; round < 3; round++) {
       const topic = TOPICS[Math.floor(random() * TOPICS.length)] ?? 'Minor scales';
-      await page.getByRole('button', { name: new RegExp(`^${topic}`) }).click();
+      await startTopic(page, topic);
 
       for (let i = 1; i <= 10; i++) {
         const step = `${topic} round ${round + 1}, question ${i}`;

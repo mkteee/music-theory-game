@@ -102,9 +102,14 @@ describe('item strengths', () => {
     expect(parseProgress(JSON.stringify(p))).toEqual(p);
   });
 
+  it('remembers which lessons were seen, and ignores unknown ones', () => {
+    const raw = JSON.stringify({ ...emptyProgress(), lessonsSeen: ['modes', 'nope', 7] });
+    expect(parseProgress(raw).lessonsSeen).toEqual(['modes']);
+  });
+
   it('keeps all progress saved before items existed', () => {
     const p = answer(true, 'D Dorian');
-    expect(parseProgress(JSON.stringify({ ...p, items: undefined }))).toEqual({ ...p, items: {} });
+    expect(parseProgress(JSON.stringify({ ...p, items: undefined, lessonsSeen: undefined }))).toEqual({ ...p, items: {} });
   });
 
   it('forgets items that are no longer asked, in their own topic only', () => {

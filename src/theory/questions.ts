@@ -1,5 +1,5 @@
 import { Chord, Key, Note, Scale } from 'tonal';
-import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, sameChromas } from './notes';
+import { chromaOf, chromaSet, PIANO_KEYS, pretty, prettyList, role, sameChromas } from './notes';
 import { chordPhrase, midiOfKey, notePhrase, progressionPhrase, scalePhrase, type Phrase } from './phrases';
 import { pick, shuffle, type Rng } from './random';
 
@@ -198,8 +198,8 @@ function sharedNotes(a: string, b: string): number {
 
 /** Same-root scales offered as wrong answers when asking for a scale's spelling. */
 const SCALE_ALTERNATIVES = [
-  { type: 'major', label: 'major', clue: 'major' },
-  { type: 'minor', label: 'natural minor', clue: 'natural minor' },
+  { type: 'major', label: 'major', clue: 'the bright reference scale' },
+  { type: 'minor', label: 'natural minor', clue: 'with a flat 3rd, 6th and 7th' },
   { type: 'dorian', label: 'Dorian', clue: 'minor with a raised 6th' },
   { type: 'phrygian', label: 'Phrygian', clue: 'minor with a flat 2nd' },
   { type: 'harmonic minor', label: 'harmonic minor', clue: 'minor with a raised 7th' },
@@ -247,7 +247,12 @@ function scaleQuestion(spec: ScaleSpec, rng: Rng): Question {
     const altNotes = Scale.get(`${root} ${alt.type}`).notes;
     const option = spelled(altNotes);
     if (option === correct || altNotes.some(hasDoubleAccidental) || option in whyNot) continue;
-    whyNot[option] = `That's ${pretty(root)} ${alt.label} (${alt.clue}).`;
+    // Name the notes that give it away: "E instead of E♭ (the ♭6)".
+    const differences = altNotes.flatMap((note, i) => {
+      const wanted = notes[i] ?? '';
+      return note === wanted ? [] : [`${pretty(note)} instead of ${pretty(wanted)} (the ${role(root, wanted).replace(/ \(.*/, '')})`];
+    });
+    whyNot[option] = `That's ${pretty(root)} ${alt.label}, ${alt.clue}. It has ${differences.join(', ')}.`;
     if (Object.keys(whyNot).length === 3) break;
   }
   return {

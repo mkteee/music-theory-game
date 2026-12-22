@@ -21,6 +21,8 @@ export interface Progress {
   topics: Partial<Record<TopicId, TopicStats>>;
   /** Per topic, how well each scale, chord … is known (see repetition.ts). */
   items: Partial<Record<TopicId, Strengths>>;
+  /** Topics whose lesson was opened; it only opens by itself the first time. */
+  lessonsSeen: readonly TopicId[];
 }
 
 export function emptyProgress(): Progress {
@@ -35,6 +37,7 @@ export function emptyProgress(): Progress {
     lastPlayedDay: null,
     topics: {},
     items: {},
+    lessonsSeen: [],
   };
 }
 
@@ -211,6 +214,9 @@ export function decodeProgress(raw: string): Progress | null {
     }
   }
 
+  const seen: unknown = d.lessonsSeen;
+  const lessonsSeen = Array.isArray(seen) ? TOPICS.map((t) => t.id).filter((id) => seen.includes(id)) : [];
+
   return {
     version: 1,
     xp: d.xp as number,
@@ -222,6 +228,7 @@ export function decodeProgress(raw: string): Progress | null {
     lastPlayedDay: d.lastPlayedDay,
     topics,
     items,
+    lessonsSeen,
   };
 }
 

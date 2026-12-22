@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { startTopic } from './app';
 import { forgetNotes, heardNotes, notesOfQuestion, recordNotes } from './audio';
 import { solve } from './solver';
 
@@ -81,7 +82,7 @@ for (const topic of TOPICS) {
   test(`${topic}: ${ROUND} correct answers in a row, continuing by click and by Enter`, async ({ page }) => {
     const errors = watchForErrors(page);
     await openWithAllTopicsUnlocked(page);
-    await page.getByRole('button', { name: new RegExp(`^${topic}`) }).click();
+    await startTopic(page, topic);
 
     for (let i = 1; i <= ROUND; i++) {
       await expect(counter(page)).toContainText(`${i}/${ROUND}`);
@@ -115,7 +116,7 @@ for (const topic of TOPICS) {
 test('wrong answers explain the mistake and still continue', async ({ page }) => {
   const errors = watchForErrors(page);
   await openWithAllTopicsUnlocked(page);
-  await page.getByRole('button', { name: /^Relative keys/ }).click();
+  await startTopic(page, 'Relative keys');
 
   for (let i = 1; i <= 3; i++) {
     const prompt = (await quiz(page).locator('.prompt').textContent()) ?? '';
@@ -138,7 +139,7 @@ test('wrong answers explain the mistake and still continue', async ({ page }) =>
 
 test('progress survives a reload', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: /^Minor scales/ }).click();
+  await startTopic(page, 'Minor scales');
   await answerCorrectly(page);
   await page.reload();
   await expect(page.locator('.header')).toContainText('10/50 XP');
@@ -154,13 +155,13 @@ test('locked topics cannot be started on a fresh profile', async ({ page }) => {
 test('relative keys is marked optional and stays playable', async ({ page }) => {
   await openWithAllTopicsUnlocked(page);
   await expect(page.locator('.topic', { hasText: 'Optional' })).toHaveCount(1);
-  await page.getByRole('button', { name: /^Relative keys Optional/ }).click();
+  await startTopic(page, 'Relative keys Optional');
   await answerCorrectly(page);
 });
 
 test('browser back returns from a quiz to the topic list', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: /^Minor scales/ }).click();
+  await startTopic(page, 'Minor scales');
   await expect(quiz(page)).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
@@ -169,7 +170,7 @@ test('browser back returns from a quiz to the topic list', async ({ page }) => {
 
 test('piano keys and answers make sound, and mute is remembered', async ({ page }) => {
   await page.goto('./');
-  const start = () => page.getByRole('button', { name: /^Minor scales/ }).click();
+  const start = () => startTopic(page, 'Minor scales');
   const sound = page.getByRole('button', { name: 'Sound' });
   await start();
   // Questions alternate at random between keyboard and text: go on until a keyboard one.
@@ -203,7 +204,7 @@ test('piano keys and answers make sound, and mute is remembered', async ({ page 
 test('ear training offers to turn the sound on when muted, and to compare the options', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('technotheory.sound.v1', 'off'); });
   await page.goto('./');
-  await page.getByRole('button', { name: /^Ear training/ }).click();
+  await startTopic(page, 'Ear training');
   await expect(quiz(page).getByRole('button', { name: /Turn sound on/ })).toBeVisible();
   expect(await heardNotes(page)).toEqual([]);
   await quiz(page).getByRole('button', { name: /Turn sound on/ }).click();
@@ -217,7 +218,7 @@ test('ear training offers to turn the sound on when muted, and to compare the op
 test('a missed question shows up as needing work and comes back', async ({ page }) => {
   await page.goto('./');
   const card = page.getByRole('button', { name: /^Minor scales/ });
-  await card.click();
+  await startTopic(page, 'Minor scales');
   const answerWrong = async () => {
     // One key is never a whole scale; for text questions pick any wrong option.
     if ((await quiz(page).locator('.piano').count()) > 0) {
@@ -238,7 +239,7 @@ test('a missed question shows up as needing work and comes back', async ({ page 
   await expect(card).toContainText(`Needs work: ${missed}`);
 
   // Weighted at random, so allow plenty of questions. Missing it by chance is below 1 in 10^5.
-  await card.click();
+  await startTopic(page, 'Minor scales');
   for (let i = 0; i < 60; i++) {
     if ((await scaleName()) === missed) return;
     await answerCorrectly(page);
@@ -247,4 +248,69 @@ test('a missed question shows up as needing work and comes back', async ({ page 
     if (await again.isVisible()) await again.click();
   }
   throw new Error(`${missed} never came back`);
+});
+
+test('a lesson opens on the first visit only, and can be reopened any time', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('./');
+  const lesson = page.locator('section.lesson');
+  await page.getByRole('button', { name: /^Minor scales/ }).click();
+  await expect(lesson).toContainText('Lesson 1/4');
+
+  await forgetNotes(page);
+  await lesson.getByRole('button', { name: '▶ A minor' }).click();
+  expect(await heardNotes(page)).toEqual([69, 71, 72, 74, 76, 77, 79, 81]);
+  await expect(lesson.locator('.key.lit')).toHaveCount(8);
+  await expect(lesson.locator('.key.sounding')).toHaveCount(1);
+  await expect(lesson.locator('.key.sounding')).toHaveCount(0);
+  await forgetNotes(page);
+  await lesson.getByRole('button', { name: 'C, octave 2', exact: true }).click();
+  expect(await heardNotes(page)).toEqual([72]);
+
+  for (let i = 2; i <= 4; i++) {
+    await lesson.getByRole('button', { name: 'Continue' }).click();
+    await expect(lesson).toContainText(`Lesson ${i}/4`);
+  }
+  await lesson.getByRole('button', { name: 'Start the quiz' }).click();
+  await expect(counter(page)).toContainText('1/10');
+  await page.goBack();
+
+  // Second visit, also after a restart: straight to the quiz.
+  await page.reload();
+  await page.getByRole('button', { name: /^Minor scales/ }).click();
+  await expect(quiz(page)).toBeVisible();
+  await quiz(page).getByRole('button', { name: '← Topics' }).click();
+
+  await page.getByRole('button', { name: 'Open lesson: Minor scales' }).click();
+  await expect(lesson).toContainText('Lesson 1/4');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the lesson of a locked topic can be read, but does not start its quiz', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Open lesson: Techno modes' }).click();
+  const lesson = page.locator('section.lesson');
+  await expect(lesson.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+  await lesson.getByRole('button', { name: 'Continue' }).click();
+  await lesson.getByRole('button', { name: 'Continue' }).click();
+  await lesson.getByRole('button', { name: 'Topics', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Pick a track' })).toBeVisible();
+});
+
+test('rereading the lesson after a mistake keeps the round', async ({ page }) => {
+  await openWithAllTopicsUnlocked(page);
+  await startTopic(page, 'Relative keys');
+  const prompt = (await quiz(page).locator('.prompt').textContent()) ?? '';
+  const options = (await quiz(page).locator('.choice').allTextContents()).map((t) => t.replace(/^\d\s*/, '').trim());
+  const right = solve(prompt, options);
+  await quiz(page).locator('.choice').nth(options.findIndex((o) => right.kind === 'choice' && o !== right.value)).click();
+  await quiz(page).getByRole('button', { name: 'Reread the lesson' }).click();
+  await expect(page.locator('section.lesson')).toContainText('Same notes, different home');
+  await page.getByRole('button', { name: '← Question' }).click();
+  await expect(quiz(page).locator('.prompt')).toHaveText(prompt);
+  await expect(quiz(page).locator('.feedback.bad')).toBeVisible();
+  await quiz(page).getByRole('button', { name: /^Next/ }).click();
+  await expect(counter(page)).toContainText('2/10');
 });

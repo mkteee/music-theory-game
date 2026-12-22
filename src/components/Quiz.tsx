@@ -8,6 +8,7 @@ import { chromaOf, chromaSet, chromasOfKeys } from '../theory/notes';
 import { midiOfKey } from '../theory/phrases';
 import { checkAnswer, getTopic, type TopicId, type UserResponse } from '../theory/questions';
 import { ChoiceList } from './ChoiceList';
+import { Lesson } from './Lesson';
 import { NotePicker } from './NotePicker';
 
 const ROUND_LENGTH = 10;
@@ -38,6 +39,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
   const [combo, setCombo] = useState(0);
   const [round, setRound] = useState({ correct: 0, xp: 0, bestCombo: 0 });
   const [done, setDone] = useState(false);
+  const [lessonOpen, setLessonOpen] = useState(false);
   const muted = useMuted();
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
 
   // Keyboard: Enter checks/continues, 1–4 picks an option.
   useEffect(() => {
-    if (done) return;
+    if (done || lessonOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -105,7 +107,7 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
     };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); };
-  }, [done, feedback, question, selected, next, submit, pick]);
+  }, [done, lessonOpen, feedback, question, selected, next, submit, pick]);
 
   if (done) {
     return (
@@ -129,6 +131,11 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
         </div>
       </section>
     );
+  }
+
+  if (lessonOpen) {
+    const close = () => { setLessonOpen(false); };
+    return <Lesson topicId={topicId} doneLabel="Question" onDone={close} exitLabel="Question" onExit={close} />;
   }
 
   const { answer } = question;
@@ -222,6 +229,11 @@ export function Quiz({ topicId, progress, onProgress, onAgain, onExit }: Props) 
           <button type="button" className="primary" onClick={next} autoFocus>
             {index + 1 >= ROUND_LENGTH ? 'Finish round' : 'Next'} <kbd>Enter</kbd>
           </button>
+          {!feedback.correct && (
+            <button type="button" className="open-lesson" onClick={() => { setLessonOpen(true); }}>
+              Reread the lesson
+            </button>
+          )}
         </div>
       )}
     </section>

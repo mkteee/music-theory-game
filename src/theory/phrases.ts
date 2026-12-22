@@ -7,6 +7,7 @@ export type Phrase = readonly (readonly number[])[];
 const FIRST_KEY_MIDI = 60;
 
 export const midiOfKey = (key: number) => FIRST_KEY_MIDI + key;
+export const keyOfMidi = (midi: number) => midi - FIRST_KEY_MIDI;
 
 /** The notes as an ascending line, starting in the first octave of the piano. */
 export function ascending(notes: readonly string[]): number[] {

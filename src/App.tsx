@@ -2,17 +2,18 @@ import { useEffect, useState } from 'react';
 import { releaseAudio, unlockAudio } from './audio/player';
 import { Badges } from './components/Badges';
 import { Header } from './components/Header';
+import { Lesson } from './components/Lesson';
 import { Quiz } from './components/Quiz';
 import { Settings } from './components/Settings';
 import { TopicGrid } from './components/TopicGrid';
-import { loadProgress, saveProgress, type Progress } from './game/progress';
+import { levelForXp, loadProgress, saveProgress, type Progress } from './game/progress';
 import { mirrorTrainingState } from './reminder/trainingState';
-import type { TopicId } from './theory/questions';
+import { getTopic, type TopicId } from './theory/questions';
 
-/** Quiz and settings screens sit on their own history entry above the topic list. */
+/** Lesson, quiz and settings screens share one history entry above the topic list. */
 const isInnerEntry = () => (window.history.state as { inner?: boolean } | null)?.inner === true;
 
-type Screen = { name: 'home' } | { name: 'settings' } | { name: 'quiz'; topicId: TopicId; round: number };
+type Screen = { name: 'home' } | { name: 'settings' } | { name: 'lesson'; topicId: TopicId } | { name: 'quiz'; topicId: TopicId; round: number };
 
 export function App() {
   const [progress, setProgress] = useState<Progress>(() => loadProgress(window.localStorage));
@@ -24,7 +25,7 @@ export function App() {
   }, [progress]);
 
   useEffect(() => {
-    if (screen.name !== 'quiz') releaseAudio();
+    if (screen.name !== 'quiz' && screen.name !== 'lesson') releaseAudio();
   }, [screen.name]);
 
   // Each inner screen gets a history entry, so the browser's back button and the iOS
@@ -44,9 +45,26 @@ export function App() {
 
   const startQuiz = (topicId: TopicId) => {
     unlockAudio();
-    window.history.pushState({ inner: true }, '');
+    if (!isInnerEntry()) window.history.pushState({ inner: true }, '');
     setScreen({ name: 'quiz', topicId, round: 0 });
   };
+
+  const openLesson = (topicId: TopicId) => {
+    unlockAudio();
+    if (!isInnerEntry()) window.history.pushState({ inner: true }, '');
+    if (!progress.lessonsSeen.includes(topicId)) {
+      setProgress({ ...progress, lessonsSeen: [...progress.lessonsSeen, topicId] });
+    }
+    setScreen({ name: 'lesson', topicId });
+  };
+
+  // The lesson comes up by itself the first time only.
+  const startTopic = (topicId: TopicId) => {
+    if (progress.lessonsSeen.includes(topicId)) startQuiz(topicId);
+    else openLesson(topicId);
+  };
+
+  const isUnlocked = (topicId: TopicId) => levelForXp(progress.xp) >= getTopic(topicId).unlockLevel;
 
   const openSettings = () => {
     window.history.pushState({ inner: true }, '');
@@ -61,17 +79,29 @@ export function App() {
 
   return (
     <div className="app">
-      <Header progress={progress} onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz'} />
+      <Header progress={progress} onHome={goHome} onSettings={screen.name === 'home' ? openSettings : undefined} showSound={screen.name === 'quiz' || screen.name === 'lesson'} />
       <main>
         {screen.name === 'settings' && <Settings progress={progress} onImport={setProgress} onExit={goHome} />}
         {screen.name === 'home' && (
           <>
             <TopicGrid
               progress={progress}
-              onStart={startQuiz}
+              onStart={startTopic}
+              onLesson={openLesson}
             />
             <Badges progress={progress} />
           </>
+        )}
+        {screen.name === 'lesson' && (
+          <Lesson
+            topicId={screen.topicId}
+            // Lessons can be read before their quiz is unlocked.
+            {...(isUnlocked(screen.topicId)
+              ? { doneLabel: 'Start the quiz', onDone: () => { startQuiz(screen.topicId); } }
+              : { doneLabel: 'Topics', onDone: goHome })}
+            exitLabel="Topics"
+            onExit={goHome}
+          />
         )}
         {screen.name === 'quiz' && (
           <Quiz
