@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { decodeProgress, type Progress } from '../game/progress';
+import { isStorageProtected } from '../game/protectStorage';
 import { prepareReminder, pushSupported, subscribe } from '../reminder/push';
 
 const SECRETS_URL = 'https://github.com/mkteee/music-theory-game/settings/secrets/actions';
@@ -119,12 +120,21 @@ function ReminderSettings() {
 }
 
 function ExportProgress({ progress }: { progress: Progress }) {
+  const [isProtected, setIsProtected] = useState<boolean | null>(null);
+  useEffect(() => { void isStorageProtected().then(setIsProtected); }, []);
+
   return (
     <div>
       <h2>Export progress</h2>
       <p className="muted">
         Your progress is only stored in this app. Copy it somewhere safe before you delete the icon or switch phones.
       </p>
+      {isProtected !== null && (
+        <p className="muted">
+          Automatic cleanup:{' '}
+          {isProtected ? 'this device has agreed to keep your progress.' : 'not protected, so export a copy now and then.'}
+        </p>
+      )}
       <CopyBox label="Progress" text={JSON.stringify(progress)} />
     </div>
   );

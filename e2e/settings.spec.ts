@@ -105,3 +105,33 @@ for (const [when, day, title] of [
     await expect.poll(() => worker.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).toEqual([title]);
   });
 }
+
+test('only the installed app asks to protect the saved progress', async ({ page }) => {
+  await page.addInitScript(() => {
+    let granted = false;
+    const scope = globalThis as typeof globalThis & { __asked: number };
+    scope.__asked = 0;
+    StorageManager.prototype.persisted = () => Promise.resolve(granted);
+    StorageManager.prototype.persist = () => {
+      scope.__asked++;
+      granted = true;
+      return Promise.resolve(true);
+    };
+    if (location.hash !== '#installed') return;
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) =>
+      query.includes('standalone') ? ({ matches: true } as MediaQueryList) : original(query);
+  });
+  const asked = () => page.evaluate(() => (globalThis as typeof globalThis & { __asked: number }).__asked);
+
+  await page.goto('./');
+  await openSettings(page);
+  await expect(page.getByText('not protected')).toBeVisible();
+  expect(await asked()).toBe(0);
+
+  await page.goto('./#installed');
+  await page.reload();
+  await openSettings(page);
+  await expect(page.getByText('has agreed to keep your progress')).toBeVisible();
+  expect(await asked()).toBe(1);
+});

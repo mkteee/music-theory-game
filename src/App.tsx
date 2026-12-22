@@ -7,6 +7,7 @@ import { Quiz } from './components/Quiz';
 import { Settings } from './components/Settings';
 import { TopicGrid } from './components/TopicGrid';
 import { levelForXp, loadProgress, saveProgress, type Progress } from './game/progress';
+import { protectStorage } from './game/protectStorage';
 import { mirrorTrainingState } from './reminder/trainingState';
 import { getTopic, type TopicId } from './theory/questions';
 
@@ -23,6 +24,8 @@ export function App() {
     saveProgress(window.localStorage, progress);
     void mirrorTrainingState(progress);
   }, [progress]);
+
+  useEffect(() => { void protectStorage(); }, []);
 
   useEffect(() => {
     if (screen.name !== 'quiz' && screen.name !== 'lesson') releaseAudio();
