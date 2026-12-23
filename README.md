@@ -77,7 +77,7 @@ All versions are pinned exactly and `pnpm-lock.yaml` is committed.
 
 ## Daily reminder
 
-`.github/workflows/reminder.yml` sends one web push a day around 22:00 Europe/Berlin. There is no backend: the push is empty, and the service worker (`public/sw.js`) picks the text on the phone from the last training day and streak.
+`.github/workflows/reminder.yml` sends one web push a day at 22:00 Europe/Berlin. There is no backend: the push is empty, and the service worker (`public/sw.js`) picks the text on the phone from the last training day and streak.
 
 Setup:
 
@@ -87,7 +87,8 @@ Setup:
 
 Things to know:
 
-- To change the time, edit `cron` in the workflow and the text in `src/components/Settings.tsx`. GitHub may start scheduled runs late.
+- GitHub starts scheduled runs hours late or drops them. So the workflow is scheduled every hour, and the first run to start between 19:00 and 22:00 waits until 22:00 and sends. All others end right away. If none starts in that window, there is no reminder that day, rather than one at night.
+- To change the time, edit the hours in `scripts/send-reminder.mjs` and the text in `src/components/Settings.tsx`.
 - GitHub disables schedules in public repos after 60 days without repo activity. Re-enable the workflow in the Actions tab.
 - If the run fails with "subscription has expired", repeat step 1 and update the secret.
 - The key pair comes from `node scripts/generate-push-key.mjs`. A new pair invalidates existing subscriptions.

@@ -76,13 +76,52 @@ export async function sendReminder({ subscription, key, fetch = globalThis.fetch
   }
 }
 
+const DUE_HOUR = 22;
+const WAIT_FROM_HOUR = 19;
+const TIME_ZONE = 'Europe/Berlin';
+
+/** How long a scheduled run has to wait for the reminder, or null if it isn't for this run to send. */
+export function msUntilDue(now) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(now);
+  const [hour, minute, second] = ['hour', 'minute', 'second'].map((type) => Number(parts.find((p) => p.type === type)?.value));
+  // After 22:00 an earlier run has sent it. A missing reminder is better than one at night.
+  if (hour < WAIT_FROM_HOUR || hour >= DUE_HOUR) return null;
+  return (((DUE_HOUR - hour) * 60 - minute) * 60 - second) * 1000;
+}
+
+/** Whether an earlier scheduled run is still going, so waiting for 22:00 already. */
+export async function isAnotherWaiting({ repository, runId, token, fetch = globalThis.fetch }) {
+  try {
+    const url = `https://api.github.com/repos/${repository}/actions/workflows/reminder.yml/runs?event=schedule&status=in_progress`;
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) return false;
+    const { workflow_runs: runs } = await response.json();
+    return runs.some((run) => run.id < Number(runId));
+  } catch {
+    return false; // rather twice than not at all: the second notification replaces the first
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { PUSH_SUBSCRIPTION, VAPID_PRIVATE_KEY, GITHUB_EVENT_NAME } = process.env;
+  const { PUSH_SUBSCRIPTION, VAPID_PRIVATE_KEY, GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN } = process.env;
+  const manual = GITHUB_EVENT_NAME !== 'schedule';
   if (!PUSH_SUBSCRIPTION || !VAPID_PRIVATE_KEY) {
     // Quiet on the daily schedule (reminders are simply off), but a manual test run should say so.
-    const manual = GITHUB_EVENT_NAME !== 'schedule';
     console.log(`::${manual ? 'error' : 'notice'}::Reminders are not set up: PUSH_SUBSCRIPTION or VAPID_PRIVATE_KEY is missing.`);
     process.exit(manual ? 1 : 0);
+  }
+  if (!manual) {
+    const wait = msUntilDue(new Date());
+    if (wait === null) {
+      console.log(`Nothing to do: only runs that start between ${WAIT_FROM_HOUR}:00 and ${DUE_HOUR}:00 send the reminder.`);
+      process.exit(0);
+    }
+    if (await isAnotherWaiting({ repository: GITHUB_REPOSITORY, runId: GITHUB_RUN_ID, token: GITHUB_TOKEN })) {
+      console.log('Nothing to do: an earlier run is already waiting.');
+      process.exit(0);
+    }
+    console.log(`Waiting ${Math.round(wait / 60_000)} minutes until ${DUE_HOUR}:00.`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
   }
   try {
     await sendReminder({ subscription: PUSH_SUBSCRIPTION, key: VAPID_PRIVATE_KEY });

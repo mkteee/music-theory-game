@@ -2,19 +2,20 @@ name: Training reminder
 
 on:
   schedule:
-    # Aimed at 22:00. GitHub often starts scheduled runs some minutes late, most of all at the
-    # full hour, hence a few minutes early.
-    - cron: '57 21 * * *'
-      timezone: 'Europe/Berlin'
+    # The reminder is due at 22:00 Europe/Berlin, but GitHub starts scheduled runs hours late or
+    # drops them. So this tries every hour, and the script decides: the first run to start in the
+    # evening waits until 22:00 and sends, all others end right away.
+    - cron: '17 * * * *'
   workflow_dispatch: # "Run workflow" sends a test push
 
 permissions:
   contents: read
+  actions: read # to see whether another run is already waiting
 
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 200 # up to 3 hours of waiting
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,3 +27,4 @@ jobs:
         env:
           PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}

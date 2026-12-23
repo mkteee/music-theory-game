@@ -1,6 +1,6 @@
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { publicKeyOf, sendReminder } from './send-reminder.mjs';
+import { isAnotherWaiting, msUntilDue, publicKeyOf, sendReminder } from './send-reminder.mjs';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const key = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
@@ -57,5 +57,44 @@ describe('sendReminder', () => {
       expect(message).toBeTypeOf('string');
       expect(message).not.toContain('secret-token');
     }
+  });
+});
+
+describe('msUntilDue', () => {
+  const minutes = (iso) => {
+    const ms = msUntilDue(new Date(iso));
+    return ms === null ? null : ms / 60_000;
+  };
+
+  it('waits for 22:00 in Germany, in winter and in summer', () => {
+    expect(minutes('2026-12-23T18:00:00Z')).toBe(180);
+    expect(minutes('2026-12-23T20:59:30Z')).toBe(0.5);
+    expect(minutes('2026-07-01T17:00:00Z')).toBe(180);
+    expect(minutes('2026-07-01T19:17:00Z')).toBe(43);
+  });
+
+  it('never sends late in the evening, at night or during the day', () => {
+    // It happened: due at 22:00, started at 01:50.
+    expect(minutes('2026-12-23T00:50:20Z')).toBeNull();
+    expect(minutes('2026-12-23T21:00:00Z')).toBeNull();
+    expect(minutes('2026-12-22T23:00:00Z')).toBeNull();
+    expect(minutes('2026-12-23T17:59:59Z')).toBeNull();
+    expect(minutes('2026-07-01T20:00:00Z')).toBeNull();
+  });
+});
+
+describe('isAnotherWaiting', () => {
+  const ask = (fetch) => isAnotherWaiting({ repository: 'a/b', runId: '20', token: 't', fetch });
+  const running = (...ids) => vi.fn(async () => Response.json({ workflow_runs: ids.map((id) => ({ id })) }));
+
+  it('leaves it to the earliest run', async () => {
+    expect(await ask(running(20, 10))).toBe(true);
+    expect(await ask(running(20))).toBe(false);
+    expect(await ask(running(30, 20))).toBe(false);
+  });
+
+  it('sends anyway if GitHub does not answer', async () => {
+    expect(await ask(answering(500))).toBe(false);
+    expect(await ask(vi.fn(async () => { throw new Error('offline'); }))).toBe(false);
   });
 });
