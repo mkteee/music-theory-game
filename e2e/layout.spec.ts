@@ -135,3 +135,23 @@ test('each question opens the piano at the left, and shows missed notes where yo
     await quiz.getByRole('button', { name: /^Next/ }).click();
   }
 });
+
+test('the round bar and its number count answered questions, so 10/10 only shows after the last answer', async ({ page }) => {
+  await open(page);
+  await startTopic(page, 'Relative keys');
+  const quiz = page.locator('section.quiz');
+  const bar = quiz.getByRole('progressbar', { name: 'Questions answered' });
+  const expectAnswered = async (n: number) => {
+    await expect(quiz.locator('.quiz-top .muted')).toHaveText(`${n}/10`);
+    await expect(bar).toHaveAttribute('aria-valuenow', String(n));
+    await expect(bar.locator('div')).toHaveAttribute('style', `width: ${n * 10}%;`);
+  };
+  for (let answered = 0; answered < 10; answered++) {
+    await expect(quiz.locator('.feedback')).toHaveCount(0);
+    await expectAnswered(answered);
+    await quiz.locator('.choice').first().click();
+    await expectAnswered(answered + 1);
+    await quiz.getByRole('button', { name: /^(Next|Finish round)/ }).click();
+  }
+  await expect(page.locator('section.summary')).toBeVisible();
+});

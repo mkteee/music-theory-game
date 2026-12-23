@@ -52,7 +52,8 @@ for (const seed of [1, 2, 3]) {
 
       for (let i = 1; i <= 10; i++) {
         const step = `${topic} round ${round + 1}, question ${i}`;
-        await expect(quiz.locator('.quiz-top .muted'), step).toContainText(`${i}/10`);
+        await expect(quiz.locator('.feedback'), step).toHaveCount(0);
+        await expect(quiz.locator('.quiz-top .muted'), step).toHaveText(`${i - 1}/10`);
         const prompt = (await quiz.locator('.prompt').textContent()) ?? '';
         const choices = quiz.locator('.choice');
         const options = (await choices.allTextContents()).map((t) => t.replace(/^\d\s*/, '').trim());

@@ -88,8 +88,9 @@ for (const topic of TOPICS) {
     await startTopic(page, topic);
 
     for (let i = 1; i <= ROUND; i++) {
-      await expect(counter(page)).toContainText(`${i}/${ROUND}`);
+      await expect(counter(page)).toHaveText(`${i - 1}/${ROUND}`);
       await answerCorrectly(page);
+      await expect(counter(page)).toHaveText(`${i}/${ROUND}`);
       if (i > 1) await expect(quiz(page).locator('.feedback')).toContainText(`${i}× combo`);
 
       // Alternate how the player continues: the reported bug was "continue does nothing after a correct answer".
@@ -97,8 +98,7 @@ for (const topic of TOPICS) {
       else await page.keyboard.press('Enter');
 
       if (i < ROUND) {
-        await expect(counter(page), `continue after correct answer #${i} did nothing`).toContainText(`${i + 1}/${ROUND}`);
-        await expect(quiz(page).locator('.feedback')).toHaveCount(0);
+        await expect(quiz(page).locator('.feedback'), `continue after correct answer #${i} did nothing`).toHaveCount(0);
       }
     }
 
@@ -108,7 +108,7 @@ for (const topic of TOPICS) {
 
     // Enter continues on the summary as well ("Play again" is focused).
     await page.keyboard.press('Enter');
-    await expect(counter(page)).toContainText(`1/${ROUND}`);
+    await expect(counter(page)).toHaveText(`0/${ROUND}`);
     await quiz(page).getByRole('button', { name: 'Back to topics' }).click();
     await expectHome(page);
 
@@ -133,7 +133,8 @@ test('wrong answers explain the mistake and still continue', async ({ page }) =>
     await expect(feedback.locator('.mistakes p').first()).not.toBeEmpty();
 
     await page.keyboard.press('Enter');
-    await expect(counter(page)).toContainText(`${i + 1}/${ROUND}`);
+    await expect(quiz(page).locator('.feedback')).toHaveCount(0);
+    await expect(counter(page)).toHaveText(`${i}/${ROUND}`);
   }
   expect(errors).toEqual([]);
 });
@@ -282,7 +283,7 @@ test('a lesson opens on the first visit only, and can be reopened any time', asy
     await expect(lesson).toContainText(`Lesson ${i}/4`);
   }
   await lesson.getByRole('button', { name: 'Start the quiz' }).click();
-  await expect(counter(page)).toContainText('1/10');
+  await expect(counter(page)).toHaveText('0/10');
   await page.goBack();
 
   // Second visit, also after a restart: straight to the quiz.
@@ -322,5 +323,5 @@ test('rereading the lesson after a mistake keeps the round', async ({ page }) =>
   await expect(quiz(page).locator('.prompt')).toHaveText(prompt);
   await expect(quiz(page).locator('.feedback.bad')).toBeVisible();
   await quiz(page).getByRole('button', { name: /^Next/ }).click();
-  await expect(counter(page)).toContainText('2/10');
+  await expect(counter(page)).toHaveText('1/10');
 });

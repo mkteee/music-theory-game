@@ -152,6 +152,8 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
 
   const { answer } = question;
   const noteCount = chromasOfKeys(selected).size;
+  // The open question only counts once it is answered.
+  const answered = feedback ? index + 1 : index;
   return (
     <section className="quiz screen" aria-label={sessionTitle(session)}>
       <div className="quiz-top">
@@ -160,11 +162,18 @@ export function Quiz({ session, progress, onProgress, onAgain, onExit }: Props) 
             <path d="M2.5 2.5l11 11m0-11l-11 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </button>
-        <div className="round-bar">
-          <div style={{ width: `${(index / ROUND_LENGTH) * 100}%` }} />
+        <div
+          className="round-bar"
+          role="progressbar"
+          aria-label="Questions answered"
+          aria-valuemin={0}
+          aria-valuemax={ROUND_LENGTH}
+          aria-valuenow={answered}
+        >
+          <div style={{ width: `${(answered / ROUND_LENGTH) * 100}%` }} />
         </div>
         <span className="muted">
-          {index + 1}/{ROUND_LENGTH}
+          {answered}/{ROUND_LENGTH}
         </span>
         <SoundButton />
       </div>

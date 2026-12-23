@@ -37,7 +37,7 @@ test('the daily review asks what is due across topics and is done once a day', a
   const prompts: string[] = [];
   for (let i = 1; i <= 10; i++) {
     await expect(quiz(page)).toHaveAccessibleName('Daily review');
-    await expect(quiz(page).locator('.quiz-top')).toContainText(`${i}/10`);
+    await expect(quiz(page).locator('.quiz-top')).toContainText(`${i - 1}/10`);
     prompts.push((await quiz(page).locator('.prompt').textContent()) ?? '');
     await answerAnything(page);
     await quiz(page).getByRole('button', { name: /^(Next|Finish round)/ }).click();
@@ -47,7 +47,7 @@ test('the daily review asks what is due across topics and is done once a day', a
 
   // Another one is possible right away.
   await page.getByRole('button', { name: /^Play again/ }).click();
-  await expect(quiz(page).locator('.quiz-top')).toContainText('1/10');
+  await expect(quiz(page).locator('.quiz-top')).toContainText('0/10');
   await page.goBack();
   await expect(card).toContainText('✓ Done for today');
   await page.reload();
